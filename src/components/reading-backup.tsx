@@ -55,9 +55,11 @@ export function ReadingBackup({ onImported }: { onImported: () => Promise<void> 
     finally { setBusy(false); }
   }
 
-  return <section aria-labelledby="reading-backup-title" className="mt-8 rounded-xl border border-[var(--color-border)] p-4">
-    <h2 id="reading-backup-title" className="text-base font-bold">읽기 기록 옮기기</h2>
-    <p className="mt-2 text-sm leading-relaxed text-[var(--color-text-soft)]">
+  return <details className="mt-6 border-y border-[var(--color-border)]">
+    <summary className="cursor-pointer py-3 text-sm font-semibold text-[var(--color-text-soft)]">
+      읽기 기록 옮기기
+    </summary>
+    <p id="reading-backup-title" className="mt-1 text-sm leading-relaxed text-[var(--color-text-soft)]">
       읽던 위치·책갈피·즐겨찾기를 파일로 옮깁니다. 다른 기기에서 파일을 가져오면 기록이 복원됩니다. 파일은 서버로 전송되지 않습니다.
     </p>
     <div className="mt-4 flex flex-wrap gap-2">
@@ -75,6 +77,6 @@ export function ReadingBackup({ onImported }: { onImported: () => Promise<void> 
         <button type="button" disabled={busy} onClick={() => setBackup(null)} className="min-h-11 px-3">취소</button>
       </div>
     </div>}
-    <p role="status" aria-live="polite" className="mt-3 text-sm leading-relaxed text-[var(--color-text-soft)]">{busy ? "처리 중…" : message}</p>
-  </section>;
+    <p role="status" aria-live="polite" className="my-3 text-sm leading-relaxed text-[var(--color-text-soft)]">{busy ? "처리 중…" : message}</p>
+  </details>;
 }

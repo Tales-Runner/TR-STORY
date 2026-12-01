@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 /**
  * Lazy-loaded webtoon panel. Reserves vertical space until in view to keep
@@ -21,6 +21,13 @@ export function WebtoonImage({
   const [inView, setInView] = useState(!!priority);
   const [loaded, setLoaded] = useState(false);
   const [errored, setErrored] = useState(false);
+
+  const checkCachedImage = useCallback((image: HTMLImageElement | null) => {
+    // A cached panel can finish loading before React attaches its handlers.
+    if (!image?.complete || !image.currentSrc) return;
+    if (image.naturalWidth > 0) setLoaded(true);
+    else setErrored(true);
+  }, []);
 
   useEffect(() => {
     if (inView) return;
@@ -51,6 +58,7 @@ export function WebtoonImage({
       {(inView || priority) && !errored && (
         /* eslint-disable-next-line @next/next/no-img-element */
         <img
+          ref={checkCachedImage}
           src={src}
           alt={alt}
           loading={priority ? "eager" : "lazy"}

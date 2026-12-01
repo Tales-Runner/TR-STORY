@@ -149,11 +149,12 @@ export function HomeShell({ stories }: { stories: StoryListItem[] }) {
     return () => observer.disconnect();
   }, [hasMore, visibleCount]);
 
-  // Unfinished episodes, ordered by the most recent reading checkpoint.
-  const continueReading = useMemo(() => {
-    if (!ready) return [];
-    return getContinueReading(stories, progress, lastReadAt, 3);
-  }, [stories, progress, lastReadAt, ready]);
+  const unfinished = useMemo(
+    () => getContinueReading(stories, progress, lastReadAt, stories.length),
+    [stories, progress, lastReadAt]
+  );
+  const continueReading = unfinished.slice(0, 3);
+  const readingSeries = new Set(unfinished.map((story) => seriesLabel(story) ?? "기타"));
 
   // 어떤 필터/검색도 적용 안 됐을 때만 "이어 읽기" 보여줌.
   const isFreshList =
@@ -228,6 +229,7 @@ export function HomeShell({ stories }: { stories: StoryListItem[] }) {
     .sort((a, b) => a.openDt.localeCompare(b.openDt) || a.id - b.id);
   const firstEpisode = selectedSeries.find((story) => story.hasImages);
   const resumeEpisode = getContinueReading(selectedSeries, progress, lastReadAt, 1)[0];
+  const selectedReadCount = seriesReadCounts.get(seriesFilter) ?? 0;
   const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 
   return (
@@ -473,42 +475,27 @@ export function HomeShell({ stories }: { stories: StoryListItem[] }) {
         </div>
       </header>
 
-      {now !== null && daysAgo(dataMeta.updatedAt, now) >= 30 && (
-        <div className="mx-4 mt-3 flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 text-[12px] leading-snug text-amber-800">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" className="mt-0.5 shrink-0">
-            <path d="M12 2L2 22h20L12 2z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
-            <path d="M12 9v6M12 17.5v.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-          </svg>
-          <div className="flex-1">
-            데이터가 {relativeDays(dataMeta.updatedAt, now ?? 0)} 기준입니다. 그동안
-            새로 올라온 회차는 빠져 있을 수 있어요.{" "}
-            <a
-              href="https://tr.game.onstove.com/archive/trstory"
-              target="_blank"
-              rel="noreferrer"
-              className="underline font-semibold"
-            >
-              공식 페이지에서 확인 →
-            </a>
-          </div>
-        </div>
-      )}
-
       {/* Body */}
-      <main className="px-4 pt-4">
-        {seriesFilter === "all" && <section className="mb-5 space-y-2">
+      <main className="px-4 pt-5">
+        {seriesFilter === "all" && <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
           <h1 className="text-xl font-bold">테일즈런너 웹툰</h1>
-          <p className="text-sm leading-relaxed text-[var(--color-text-soft)]">
-            웹툰·영상 {stories.length}편
-          </p>
-        </section>}
+          {now !== null && daysAgo(dataMeta.updatedAt, now) >= 30 && (
+            <p className="text-xs text-[var(--color-text-soft)]">
+              {formatISODate(dataMeta.updatedAt)} 기준 ·{" "}
+              <a href="https://tr.game.onstove.com/archive/trstory" target="_blank" rel="noreferrer"
+                className="underline underline-offset-2" aria-label="공식 페이지에서 최신 회차 확인">
+                최신 회차 확인 ↗
+              </a>
+            </p>
+          )}
+        </div>}
         {seriesFilter !== "all" && (
           <section aria-label="선택한 시리즈" className="mb-6 space-y-3 border-b border-[var(--color-border)] pb-5">
             <button onClick={() => update({ series: "all", view: "series", sort: "desc" }, true)}
               className="min-h-11 text-sm text-[var(--color-text-soft)]">← 전체 시리즈</button>
             <h1 className="text-2xl font-bold">{seriesFilter}</h1>
             <p className="text-sm text-[var(--color-text-soft)]">
-              총 {selectedSeries.length}편 · {seriesReadCounts.get(seriesFilter) ?? 0}편 읽음
+              총 {selectedSeries.length}편{selectedReadCount > 0 && ` · ${selectedReadCount}편 읽음`}
             </p>
             <div className="flex flex-wrap gap-2">
               {resumeEpisode && <Link href={"/stories/" + resumeEpisode.id + "/"}
@@ -548,7 +535,6 @@ export function HomeShell({ stories }: { stories: StoryListItem[] }) {
                       seriesLabel={sk}
                       seriesRead={seriesRead}
                       seriesTotal={seriesTotal}
-                      hideSeriesProgress={seriesFilter !== "all"}
                       onToggleBookmark={(e) =>
                         handleToggleBookmark(e, s.id)
                       }
@@ -579,12 +565,10 @@ export function HomeShell({ stories }: { stories: StoryListItem[] }) {
               조건에 맞는 시리즈가 없습니다.
             </div>
           ) : (
-            <ul className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-x-4 gap-y-5">
+            <ul className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3 lg:grid-cols-4 lg:gap-x-6 lg:gap-y-7">
               {seriesCards.map((sc) => (
                 <li key={`series-${sc.label}`}>
-                  <SeriesCard
-                    data={sc}
-                  />
+                  <SeriesCard data={sc} inProgress={readingSeries.has(sc.label)} />
                 </li>
               ))}
             </ul>
@@ -620,7 +604,7 @@ export function HomeShell({ stories }: { stories: StoryListItem[] }) {
                         seriesLabel={sk}
                         seriesRead={seriesRead}
                         seriesTotal={seriesTotal}
-                        hideSeriesProgress={seriesFilter !== "all"}
+                        inSeries={seriesFilter !== "all"}
                         onToggleBookmark={(e) =>
                           handleToggleBookmark(e, s.id)
                         }

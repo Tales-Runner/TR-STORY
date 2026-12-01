@@ -74,3 +74,14 @@ export function seriesLabel(story: StoryListItem): string | null {
   if (!raw) return null;
   return SERIES_TAG_TO_LABEL[raw] ?? raw;
 }
+
+export function episodeTitleInSeries(subject: string, label: string): string {
+  const parts = subject.match(/^(.+?)\s*[-–—]\s*(.+)$/)
+    ?? subject.match(/^(.+?)\s+(\d+화(?:\s.*)?)$/);
+  if (!parts) return subject;
+
+  // 원본 제목은 같은 시리즈도 띄어쓰기와 콜론 표기가 다르다.
+  const normalize = (name: string) => name.replace(/[\s:：]/g, "").toLowerCase();
+  if (normalize(parts[1]) !== normalize(label)) return subject;
+  return parts[2].replace(/\s+[-–—]$/, "").trim() || subject;
+}

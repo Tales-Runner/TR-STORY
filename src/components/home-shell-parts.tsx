@@ -2,6 +2,7 @@
 
 import type React from "react";
 import Link from "next/link";
+import { episodeTitleInSeries, SERIES_TAG_TO_LABEL } from "@/lib/series";
 import { seriesPath } from "@/lib/series-pages";
 import { formatDate, parseHashTags } from "@/lib/format";
 import { PROGRESS } from "@/lib/progress";
@@ -141,42 +142,47 @@ const CATEGORY_BG: Record<number, string> = {
 
 export function SeriesCard({
   data,
+  inProgress,
 }: {
   data: SeriesCardData;
+  inProgress: boolean;
 }) {
   const isVideo = data.sampleStory.category === STORY_CATEGORY.VIDEO;
-  const readPct = data.totalCount
-    ? Math.min(100, Math.round((data.readCount / data.totalCount) * 100))
-    : 0;
+  let readingLabel = `${data.totalCount}편`;
+  if (data.readCount === data.totalCount) readingLabel += " 완독";
+  else if (data.readCount > 0) readingLabel = `${data.readCount} / ${data.totalCount}편 읽음`;
+  else if (inProgress) readingLabel += " · 읽는 중";
   return (
     <Link
       href={seriesPath(data.label)}
       prefetch={false}
-      className="group block w-full text-left transition active:scale-[0.98]"
+      className="group block w-full rounded-md text-left"
     >
-      <div className="relative aspect-[3/4] overflow-hidden rounded-md bg-[var(--color-surface-alt)]">
+      <div className="relative aspect-[560/316] overflow-hidden rounded-md bg-[var(--color-surface-alt)]">
         {data.latestThumbnail && (
           /* eslint-disable-next-line @next/next/no-img-element */
           <img
             src={data.latestThumbnail}
             alt=""
+            width={560}
+            height={316}
             loading="lazy"
             referrerPolicy="no-referrer"
             onError={(e) => {
               e.currentTarget.style.display = "none";
             }}
-            className="w-full h-full object-cover transition-transform group-hover:scale-[1.04]"
+            className="h-full w-full object-contain"
           />
         )}
         {isVideo && (
           <div
-            className="absolute inset-0 flex items-center justify-center pointer-events-none"
+            className="absolute bottom-2 right-2 pointer-events-none"
             aria-hidden
           >
-            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-black/55 backdrop-blur-sm">
+            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-black/65">
               <svg
-                width="18"
-                height="18"
+                width="13"
+                height="13"
                 viewBox="0 0 24 24"
                 fill="currentColor"
                 className="ml-0.5 text-white"
@@ -186,45 +192,14 @@ export function SeriesCard({
             </span>
           </div>
         )}
-        <span className="absolute top-2 left-2 text-[10px] font-bold text-white drop-shadow-[0_1px_1px_rgba(0,0,0,0.6)]">
-          {data.count}편
-        </span>
-        {readPct === 100 && (
-          <span className="absolute top-2 right-2 rounded-full bg-[var(--color-brand)] px-1.5 py-0.5 text-[9px] font-bold text-white">
-            완독
-          </span>
-        )}
-        {readPct > 0 && readPct < 100 && (
-          <div
-            className="absolute bottom-0 left-0 right-0 h-[3px] bg-black/30"
-            aria-hidden
-          >
-            <div
-              className="h-full bg-[var(--color-brand)]"
-              style={{ width: `${readPct}%` }}
-            />
-          </div>
-        )}
       </div>
-      <div className="pt-2 pb-1 px-0.5">
-        <h2 className="text-sm font-bold leading-snug text-[var(--color-text)] line-clamp-2 min-h-[2.6em]">
+      <div className="pt-2.5">
+        <h2 className="text-[15px] font-semibold leading-snug text-[var(--color-text)] group-hover:underline underline-offset-4">
           {data.label}
         </h2>
-        <p
-          className="mt-0.5 text-xs tabular-nums text-[var(--color-text-soft)]"
-          aria-label={`${data.readCount} 읽음 / 총 ${data.totalCount} 편`}
-        >
-          {data.readCount > 0 ? (
-            <span className="text-[var(--color-brand-strong)] font-semibold">
-              {data.readCount}
-            </span>
-          ) : (
-            <span>0</span>
-          )}
-          <span>
-            {" "}
-            / {data.totalCount}
-          </span>
+        <p className="mt-0.5 text-xs tabular-nums text-[var(--color-text-soft)]">
+          {readingLabel}
+          {data.count < data.totalCount && ` · ${data.count}편 일치`}
         </p>
       </div>
     </Link>
@@ -240,7 +215,7 @@ export function StoryRow({
   seriesLabel,
   seriesRead,
   seriesTotal,
-  hideSeriesProgress,
+  inSeries = false,
   onToggleBookmark,
   onToggleFavorite,
 }: {
@@ -252,16 +227,17 @@ export function StoryRow({
   seriesLabel: string | null;
   seriesRead: number;
   seriesTotal: number;
-  hideSeriesProgress?: boolean;
+  inSeries?: boolean;
   onToggleBookmark: (e: React.MouseEvent) => void;
   onToggleFavorite: (e: React.MouseEvent) => void;
 }) {
   const label = STORY_CATEGORY_LABEL[story.category] ?? "기타";
+  const title = inSeries && seriesLabel ? episodeTitleInSeries(story.subject, seriesLabel) : story.subject;
   const tags = parseHashTags(story.hashTagSubject).filter(
-    (t) => t !== "웹툰" && t !== "영상"
+    (tag) => tag !== "웹툰" && tag !== "영상" && (!inSeries || (SERIES_TAG_TO_LABEL[tag] ?? tag) !== seriesLabel)
   );
   const showSeriesProgress =
-    !hideSeriesProgress &&
+    !inSeries &&
     seriesLabel &&
     seriesTotal >= 2 &&
     seriesRead > 0;
@@ -272,111 +248,113 @@ export function StoryRow({
     : `${OFFICIAL_STORY_BASE}/${story.id}`;
   const isVideo = story.category === STORY_CATEGORY.VIDEO;
   return (
-    <div className="relative">
-    <a
-      href={fullHref}
-      {...(!hasImages
-        ? { target: "_blank", rel: "noreferrer noopener" }
-        : null)}
-      className={`relative flex gap-3 py-2 transition active:scale-[0.99] ${
-        read ? "opacity-65" : ""
-      }`}
-    >
-      <div className="relative w-[104px] h-[88px] shrink-0 overflow-hidden rounded-lg bg-[var(--color-surface-alt)]">
-        {story.thumbnail && (
-          /* eslint-disable-next-line @next/next/no-img-element */
-          <img
-            src={story.thumbnail}
-            alt=""
-            loading="lazy"
-            referrerPolicy="no-referrer"
-            onError={(e) => {
-              e.currentTarget.style.display = "none";
-            }}
-            className={`w-full h-full object-cover ${
-              read ? "grayscale opacity-50" : ""
-            }`}
-          />
-        )}
-        {isVideo && (
-          <div
-            className="absolute inset-0 flex items-center justify-center pointer-events-none"
-            aria-hidden
-          >
-            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-black/55 backdrop-blur-sm">
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 24 24"
-                fill="currentColor"
-                className="ml-0.5 text-white"
-              >
-                <path d="M8 5v14l11-7z" />
-              </svg>
-            </span>
-          </div>
-        )}
-        <span
-          className={`absolute top-1.5 left-1.5 rounded-md text-white text-[10px] font-bold px-1.5 py-0.5 ${
-            CATEGORY_BG[story.category] ?? "bg-slate-500"
-          }`}
-        >
-          {label}
-        </span>
-        {!hasImages && (
-          <span
-            className="absolute bottom-1 left-1.5 rounded-md bg-black/55 px-1 py-[1px] text-[9px] font-bold text-white"
-            title="이 회차는 공식 페이지에서만 볼 수 있어요"
-          >
-            ↗ 공식
-          </span>
-        )}
-      </div>
-
-      <div className="flex-1 min-w-0 pr-2 pt-0.5 pb-9">
-        <h3
-          className={`text-[15px] font-bold leading-snug line-clamp-2 mb-0.5 ${
-            read ? "text-[var(--color-text-soft)]" : "text-[var(--color-text)]"
-          }`}
-        >
-          {story.subject}
-        </h3>
-        <p className="text-[12px] text-[var(--color-text-muted)] truncate">
-          {tags.join(" · ") || " "}
-        </p>
-        <p className="text-[11px] text-[var(--color-text-muted)] mt-1 tabular-nums">
-          {formatDate(story.openDt)}
-        </p>
-        {showSeriesProgress && (
-          <div className="mt-1.5 flex items-center gap-1.5">
-            <span className="text-[10px] text-[var(--color-text-muted)] shrink-0 truncate max-w-[88px]">
-              {seriesLabel}
-            </span>
+    <div className="flex items-center gap-1">
+      <a
+        href={fullHref}
+        {...(!hasImages
+          ? { target: "_blank", rel: "noreferrer noopener" }
+          : null)}
+        className="group flex min-w-0 flex-1 items-center gap-3 rounded-md py-3"
+      >
+        <div className="relative aspect-[560/316] w-[88px] shrink-0 overflow-hidden rounded-md bg-[var(--color-surface-alt)] sm:w-[104px]">
+          {story.thumbnail && (
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img
+              src={story.thumbnail}
+              alt=""
+              loading="lazy"
+              referrerPolicy="no-referrer"
+              onError={(e) => {
+                e.currentTarget.style.display = "none";
+              }}
+              className={`h-full w-full object-contain ${
+                read ? "grayscale opacity-50" : ""
+              }`}
+            />
+          )}
+          {isVideo && (
             <div
-              className="flex-1 h-1 rounded-full bg-[var(--color-brand-soft)] overflow-hidden"
-              role="progressbar"
-              aria-valuemin={0}
-              aria-valuemax={seriesTotal}
-              aria-valuenow={seriesRead}
-              aria-label={`${seriesLabel} 진행률 ${seriesRead}/${seriesTotal}`}
+              className="absolute inset-0 flex items-center justify-center pointer-events-none"
+              aria-hidden
             >
-              <div
-                className="h-full bg-[var(--color-brand)]"
-                style={{ width: `${(seriesRead / seriesTotal) * 100}%` }}
-              />
+              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-black/60">
+                <svg
+                  width="14"
+                  height="14"
+                  viewBox="0 0 24 24"
+                  fill="currentColor"
+                  className="ml-0.5 text-white"
+                >
+                  <path d="M8 5v14l11-7z" />
+                </svg>
+              </span>
             </div>
-            <span className="text-[10px] text-[var(--color-brand-strong)] tabular-nums shrink-0 font-semibold">
-              {seriesRead}/{seriesTotal}
+          )}
+          {!inSeries && (
+            <span className={`absolute top-1 left-1 rounded px-1 text-[10px] font-semibold text-white ${CATEGORY_BG[story.category] ?? "bg-slate-500"}`}>
+              {label}
             </span>
-          </div>
-        )}
-      </div>
+          )}
+          {!hasImages && (
+            <span
+              className="absolute bottom-1 left-1.5 rounded-md bg-black/55 px-1 py-[1px] text-[9px] font-bold text-white"
+              title="이 회차는 공식 페이지에서만 볼 수 있어요"
+            >
+              ↗ 공식
+            </span>
+          )}
+          {progress > PROGRESS.NOISE_FLOOR && progress < PROGRESS.BAR_MAX && !read && (
+            <div className="absolute inset-x-0 bottom-0 h-[3px] bg-black/20" aria-hidden>
+              <div className="h-full bg-[var(--color-brand)]" style={{ width: `${Math.round(progress * 100)}%` }} />
+            </div>
+          )}
+        </div>
 
-    </a>
-      <div className="absolute bottom-1 right-0 flex items-center">
+        <div className="min-w-0 flex-1">
+          <h3
+            className={`text-[15px] font-semibold leading-snug group-hover:underline underline-offset-4 ${
+              read ? "text-[var(--color-text-soft)]" : "text-[var(--color-text)]"
+            }`}
+          >
+            {title}
+          </h3>
+          {tags.length > 0 && (
+            <p className="mt-0.5 truncate text-xs text-[var(--color-text-soft)]">{tags.join(" · ")}</p>
+          )}
+          <p className="mt-1 text-xs tabular-nums text-[var(--color-text-soft)]">
+            {inSeries && isVideo && "영상 · "}
+            {formatDate(story.openDt)}
+            {read && " · 읽음"}
+          </p>
+          {showSeriesProgress && (
+            <div className="mt-1.5 flex items-center gap-1.5">
+              <span className="text-[10px] text-[var(--color-text-muted)] shrink-0 truncate max-w-[88px]">
+                {seriesLabel}
+              </span>
+              <div
+                className="flex-1 h-1 rounded-full bg-[var(--color-brand-soft)] overflow-hidden"
+                role="progressbar"
+                aria-valuemin={0}
+                aria-valuemax={seriesTotal}
+                aria-valuenow={seriesRead}
+                aria-label={`${seriesLabel} 진행률 ${seriesRead}/${seriesTotal}`}
+              >
+                <div
+                  className="h-full bg-[var(--color-brand)]"
+                  style={{ width: `${(seriesRead / seriesTotal) * 100}%` }}
+                />
+              </div>
+              <span className="text-[10px] text-[var(--color-brand-strong)] tabular-nums shrink-0 font-semibold">
+                {seriesRead}/{seriesTotal}
+              </span>
+            </div>
+          )}
+        </div>
+      </a>
+      <div className="flex shrink-0 items-center">
         <button
           onClick={onToggleBookmark}
-          aria-label={bookmark ? "책갈피 해제" : "책갈피"}
+          aria-label={`${title} ${bookmark ? "책갈피 해제" : "책갈피"}`}
           aria-pressed={bookmark}
           title={bookmark ? "책갈피 해제" : "책갈피로 표시"}
           className={`inline-flex h-11 w-11 items-center justify-center transition-colors ${
@@ -401,7 +379,7 @@ export function StoryRow({
         </button>
         <button
           onClick={onToggleFavorite}
-          aria-label={favorite ? "즐겨찾기 해제" : "즐겨찾기"}
+          aria-label={`${title} ${favorite ? "즐겨찾기 해제" : "즐겨찾기"}`}
           aria-pressed={favorite}
           title={favorite ? "즐겨찾기 해제" : "즐겨찾기"}
           className={`inline-flex h-11 w-11 items-center justify-center transition-colors ${
@@ -425,18 +403,6 @@ export function StoryRow({
           </svg>
         </button>
       </div>
-
-      {progress > PROGRESS.NOISE_FLOOR && progress < PROGRESS.BAR_MAX && !read && (
-        <div
-          className="absolute left-0 top-[92px] w-[104px] h-[3px] bg-black/10 overflow-hidden rounded-b-lg"
-          aria-hidden
-        >
-          <div
-            className="h-full bg-[var(--color-brand)]"
-            style={{ width: `${Math.round(progress * 100)}%` }}
-          />
-        </div>
-      )}
     </div>
   );
 }

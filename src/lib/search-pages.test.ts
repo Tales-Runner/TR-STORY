@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import stories from "../data/stories.json";
 import { absoluteSiteUrl, normalizeSiteUrl } from "./site-url";
 import { getSeriesPages, seriesPath } from "./series-pages";
+import { episodeTitleInSeries } from "./series";
 import { localListPath } from "./list-navigation";
 
 describe("searchable routes across deployment hosts", () => {
@@ -24,6 +25,15 @@ describe("searchable routes across deployment hosts", () => {
       const dates = page.episodes.map((episode) => episode.openDt);
       expect(dates).toEqual([...dates].sort());
     }
+  });
+
+  it("shortens only the matching series name and keeps each episode's own title", () => {
+    expect(episodeTitleInSeries("테일즈 아틀리에 - 0화", "테일즈 아틀리에")).toBe("0화");
+    expect(episodeTitleInSeries("테일즈 아틀리에 - 完 -", "테일즈 아틀리에")).toBe("完");
+    expect(episodeTitleInSeries("바우나비 아일랜드 4화", "바우나비 아일랜드")).toBe("4화");
+    expect(episodeTitleInSeries("카오스 : 대반격 - 1화 이든의 과거", "카오스 대반격")).toBe("1화 이든의 과거");
+    expect(episodeTitleInSeries("히든러프 - 미야의 소원", "캐릭터 스토리")).toBe("히든러프 - 미야의 소원");
+    expect(episodeTitleInSeries("라라의 첫번째 OST - 바람이 되어", "라라")).toBe("라라의 첫번째 OST - 바람이 되어");
   });
 
   it("returns to a series without accepting external or malformed destinations", () => {

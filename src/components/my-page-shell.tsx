@@ -2,8 +2,7 @@
 
 import { useEffect, useMemo } from "react";
 import Link from "next/link";
-import { dataMeta } from "@/lib/api";
-import { formatDate, formatISODate, relativeDays, parseHashTags } from "@/lib/format";
+import { formatDate, parseHashTags } from "@/lib/format";
 import { STORY_CATEGORY_LABEL } from "@/lib/types";
 import type { StoryListItem } from "@/lib/types";
 import { useReadStatus } from "@/lib/use-read-status";
@@ -15,7 +14,6 @@ import {
   mapStoriesById,
 } from "@/lib/story-selectors";
 import { BottomNav } from "./bottom-nav";
-import { useClientNow } from "@/lib/use-client-now";
 import { readListReturn, rememberList } from "@/lib/list-navigation";
 import { ReadingBackup } from "./reading-backup";
 
@@ -45,7 +43,6 @@ function formatRelative(ms: number): string {
 
 export function MyPageShell({ stories }: { stories: StoryListItem[] }) {
   const { readIds, progress, lastReadAt, entries, ready, refresh } = useReadStatus();
-  const now = useClientNow();
   useEffect(() => {
     if (!ready) return;
     const saved = readListReturn();
@@ -83,16 +80,17 @@ export function MyPageShell({ stories }: { stories: StoryListItem[] }) {
     return getSeriesProgress(stories, readIds);
   }, [stories, readIds]);
 
-  const totalRead = readIds.size;
-  const totalBookmark = bookmarks.length;
-  const totalFavorite = favorites.length;
-
-  const readPercent = stories.length
-    ? Math.round((totalRead / stories.length) * 100)
-    : 0;
+  const totalRead = readTimeline.reduce((sum, group) => sum + group.items.length, 0);
+  const sections = [
+    { id: "section-bookmark", title: "책갈피", count: bookmarks.length },
+    { id: "section-continue", title: "이어 읽기", count: continueReading.length },
+    { id: "section-favorite", title: "즐겨찾기", count: favorites.length },
+    { id: "section-series", title: "시리즈 진행률", count: seriesProgress.length },
+    { id: "section-read", title: "읽음 기록", count: totalRead },
+  ].filter(({ count }) => count > 0);
 
   return (
-    <div className="mx-auto w-full max-w-[900px] px-4 pb-28 md:pb-12 pt-6"
+    <main className="mx-auto w-full max-w-[900px] px-4 pb-28 md:pb-12 pt-6"
       onClickCapture={(event) => {
         if ((event.target as Element).closest("a")?.getAttribute("href")?.includes("/stories/")) rememberList();
       }}>
@@ -107,51 +105,29 @@ export function MyPageShell({ stories }: { stories: StoryListItem[] }) {
         <h1 className="mt-3 text-2xl font-bold text-[var(--color-text)]">
           마이페이지
         </h1>
-        <p
-          className="mt-2 text-[11px] text-[var(--color-text-muted)]"
-          title={dataMeta.updatedAt}
-        >
-          사이트 데이터 {formatISODate(dataMeta.updatedAt)}
-          {now !== null && " (" + relativeDays(dataMeta.updatedAt, now) + ")"}
-        </p>
       </header>
 
-      {/* 통계 — 클릭하면 해당 섹션으로 이동. 박스 chrome 제거하고 raw 숫자가
-          시각 중심이 되도록. 칸 사이는 얇은 세로 divider 로만 분리. */}
-      <nav
-        aria-label="요약"
-        className="mb-8 grid grid-cols-3 divide-x divide-[var(--color-border)]"
-      >
-        <StatCard
-          href="#section-read"
-          label="읽음"
-          value={totalRead}
-          accent="brand"
-          sub={stories.length ? `${readPercent}%` : undefined}
-          icon="clock"
-        />
-        <StatCard
-          href="#section-bookmark"
-          label="책갈피"
-          value={totalBookmark}
-          accent="brand"
-          icon="bookmark"
-        />
-        <StatCard
-          href="#section-favorite"
-          label="즐겨찾기"
-          value={totalFavorite}
-          accent="amber"
-          icon="star"
-        />
-      </nav>
-
       {!ready ? (
-        <p className="text-center text-sm text-[var(--color-text-muted)] py-12">
-          기록을 불러오는 중...
-        </p>
+        <p role="status" className="py-12 text-sm text-[var(--color-text-soft)]">기록을 불러오는 중…</p>
+      ) : sections.length === 0 ? (
+        <section aria-labelledby="empty-library" className="border-t border-[var(--color-border)] py-10 sm:py-14">
+          <h2 id="empty-library" className="text-lg font-semibold">아직 읽기 기록이 없어요</h2>
+          <p className="mt-2 text-sm text-[var(--color-text-soft)]">읽던 회차와 저장한 작품이 여기에 모여요.</p>
+          <Link href="/" className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-lg bg-[var(--color-brand-strong)] px-4 text-sm font-semibold text-white">
+            작품 둘러보기 <span aria-hidden="true">→</span>
+          </Link>
+        </section>
       ) : (
         <>
+          {sections.length > 1 && (
+            <nav aria-label="내 기록 바로가기" className="mb-5 flex flex-wrap gap-x-5 border-b border-[var(--color-border)]">
+              {sections.map(({ id, title }) => (
+                <a key={id} href={`#${id}`} className="inline-flex min-h-11 items-center text-sm text-[var(--color-text-soft)] underline-offset-4 hover:underline">
+                  {title}
+                </a>
+              ))}
+            </nav>
+          )}
           {/* 책갈피 */}
           <Section
             id="section-bookmark"
@@ -159,42 +135,35 @@ export function MyPageShell({ stories }: { stories: StoryListItem[] }) {
             count={bookmarks.length}
             icon="bookmark"
           >
-            {bookmarks.length === 0 ? (
-              <Empty text="책갈피가 없습니다." />
-            ) : (
-              <ul className="grid grid-cols-1 sm:grid-cols-2 sm:gap-x-6 divide-y divide-[var(--color-border)] sm:divide-y-0">
-                {bookmarks.map(({ story, at }) => (
-                  <li key={`bm-${story.id}`}>
-                    <SmallCard
-                      story={story}
-                      timestampLabel={formatRelative(at)}
-                    />
-                  </li>
-                ))}
-              </ul>
-            )}
+            <ul className="grid grid-cols-1 sm:grid-cols-2 sm:gap-x-6 divide-y divide-[var(--color-border)] sm:divide-y-0">
+              {bookmarks.map(({ story, at }) => (
+                <li key={`bm-${story.id}`}>
+                  <SmallCard
+                    story={story}
+                    timestampLabel={formatRelative(at)}
+                  />
+                </li>
+              ))}
+            </ul>
           </Section>
 
           {/* 이어 읽기 */}
           <Section
+            id="section-continue"
             title="이어 읽기"
             count={continueReading.length}
             icon="bookopen"
           >
-            {continueReading.length === 0 ? (
-              <Empty text="중단된 회차가 없습니다." />
-            ) : (
-              <ul className="grid grid-cols-1 sm:grid-cols-2 sm:gap-x-6 divide-y divide-[var(--color-border)] sm:divide-y-0">
-                {continueReading.map((s) => (
-                  <li key={`con-${s.id}`}>
-                    <SmallCard
-                      story={s}
-                      timestampLabel={`${Math.round((progress.get(s.id) ?? 0) * 100)}% 진행`}
-                    />
-                  </li>
-                ))}
-              </ul>
-            )}
+            <ul className="grid grid-cols-1 sm:grid-cols-2 sm:gap-x-6 divide-y divide-[var(--color-border)] sm:divide-y-0">
+              {continueReading.map((s) => (
+                <li key={`con-${s.id}`}>
+                  <SmallCard
+                    story={s}
+                    timestampLabel={`${Math.round((progress.get(s.id) ?? 0) * 100)}% 진행`}
+                  />
+                </li>
+              ))}
+            </ul>
           </Section>
 
           {/* 즐겨찾기 */}
@@ -204,113 +173,102 @@ export function MyPageShell({ stories }: { stories: StoryListItem[] }) {
             count={favorites.length}
             icon="star"
           >
-            {favorites.length === 0 ? (
-              <Empty text="즐겨찾기가 없습니다." />
-            ) : (
-              <ul className="grid grid-cols-1 sm:grid-cols-2 sm:gap-x-6 divide-y divide-[var(--color-border)] sm:divide-y-0">
-                {favorites.map(({ story, at }) => (
-                  <li key={`fav-${story.id}`}>
-                    <SmallCard
-                      story={story}
-                      timestampLabel={formatRelative(at)}
-                    />
-                  </li>
-                ))}
-              </ul>
-            )}
+            <ul className="grid grid-cols-1 sm:grid-cols-2 sm:gap-x-6 divide-y divide-[var(--color-border)] sm:divide-y-0">
+              {favorites.map(({ story, at }) => (
+                <li key={`fav-${story.id}`}>
+                  <SmallCard
+                    story={story}
+                    timestampLabel={formatRelative(at)}
+                  />
+                </li>
+              ))}
+            </ul>
           </Section>
 
           {/* 시리즈 진행률 */}
           <Section
+            id="section-series"
             title="시리즈 진행률"
             count={seriesProgress.length}
             icon="chart"
           >
-            {seriesProgress.length === 0 ? (
-              <Empty text="아직 완독한 회차가 없습니다." />
-            ) : (
-              <ul className="flex flex-col">
-                {seriesProgress.map((s) => (
-                  <li key={s.label} className="py-2.5">
-                    <div className="flex items-baseline justify-between gap-2 mb-1">
-                      <span className="text-[13px] font-semibold text-[var(--color-text)] truncate">
-                        {s.label}
-                      </span>
-                      <span className="text-[11px] text-[var(--color-text-muted)] tabular-nums shrink-0">
-                        {s.read}/{s.total}
-                      </span>
-                    </div>
+            <ul className="flex flex-col">
+              {seriesProgress.map((s) => (
+                <li key={s.label} className="py-2.5">
+                  <div className="flex items-baseline justify-between gap-2 mb-1">
+                    <span className="text-[13px] font-semibold text-[var(--color-text)] truncate">
+                      {s.label}
+                    </span>
+                    <span className="text-[11px] text-[var(--color-text-muted)] tabular-nums shrink-0">
+                      {s.read}/{s.total}
+                    </span>
+                  </div>
+                  <div
+                    className="h-[3px] bg-[var(--color-surface-alt)] overflow-hidden"
+                    role="progressbar"
+                    aria-valuemin={0}
+                    aria-valuemax={s.total}
+                    aria-valuenow={s.read}
+                  >
                     <div
-                      className="h-[3px] bg-[var(--color-surface-alt)] overflow-hidden"
-                      role="progressbar"
-                      aria-valuemin={0}
-                      aria-valuemax={s.total}
-                      aria-valuenow={s.read}
-                    >
-                      <div
-                        className="h-full bg-[var(--color-brand)]"
-                        style={{ width: `${s.percent}%` }}
-                      />
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
+                      className="h-full bg-[var(--color-brand)]"
+                      style={{ width: `${s.percent}%` }}
+                    />
+                  </div>
+                </li>
+              ))}
+            </ul>
           </Section>
 
           {/* 읽음 타임라인 */}
           <Section
             id="section-read"
             title="읽음 기록"
-            count={readIds.size}
+            count={totalRead}
             icon="clock"
           >
-            {readTimeline.length === 0 ? (
-              <Empty text="끝까지 읽은 회차가 자동으로 여기 기록됩니다." />
-            ) : (
-              <ul className="flex flex-col gap-4">
-                {(() => {
-                  const today = (() => {
-                    const d = new Date();
-                    return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, "0")}.${String(d.getDate()).padStart(2, "0")}`;
-                  })();
-                  return readTimeline.map(({ date, items }) => {
-                    const isToday = date === today;
-                    return (
-                      <li key={date}>
-                        <h3
-                          className={`mb-2 text-[13px] font-bold ${
-                            isToday
-                              ? "text-[var(--color-brand-strong)]"
-                              : "text-[var(--color-text-soft)]"
-                          }`}
-                        >
-                          {date}
-                          {isToday && (
-                            <span className="ml-1.5 inline-flex items-center rounded-full bg-[var(--color-brand-soft)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--color-brand-strong)]">
-                              오늘
-                            </span>
-                          )}
-                          <span className="ml-1.5 text-[11px] font-normal text-[var(--color-text-muted)]">
-                            {items.length}편
+            <ul className="flex flex-col gap-4">
+              {(() => {
+                const today = (() => {
+                  const d = new Date();
+                  return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, "0")}.${String(d.getDate()).padStart(2, "0")}`;
+                })();
+                return readTimeline.map(({ date, items }) => {
+                  const isToday = date === today;
+                  return (
+                    <li key={date}>
+                      <h3
+                        className={`mb-2 text-[13px] font-bold ${
+                          isToday
+                            ? "text-[var(--color-brand-strong)]"
+                            : "text-[var(--color-text-soft)]"
+                        }`}
+                      >
+                        {date}
+                        {isToday && (
+                          <span className="ml-1.5 inline-flex items-center rounded-full bg-[var(--color-brand-soft)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--color-brand-strong)]">
+                            오늘
                           </span>
-                        </h3>
-                        <ul className="flex flex-col gap-1.5">
-                          {items.map(({ story, at }) => (
-                            <li key={`tl-${story.id}-${at}`}>
-                              <SmallCard
-                                story={story}
-                                timestampLabel={formatTimestamp(at).slice(11)}
-                              />
-                            </li>
-                          ))}
-                        </ul>
-                      </li>
-                    );
-                  });
-                })()}
-              </ul>
-            )}
+                        )}
+                        <span className="ml-1.5 text-[11px] font-normal text-[var(--color-text-muted)]">
+                          {items.length}편
+                        </span>
+                      </h3>
+                      <ul className="flex flex-col gap-1.5">
+                        {items.map(({ story, at }) => (
+                          <li key={`tl-${story.id}-${at}`}>
+                            <SmallCard
+                              story={story}
+                              timestampLabel={formatTimestamp(at).slice(11)}
+                            />
+                          </li>
+                        ))}
+                      </ul>
+                    </li>
+                  );
+                });
+              })()}
+            </ul>
           </Section>
         </>
       )}
@@ -324,7 +282,7 @@ export function MyPageShell({ stories }: { stories: StoryListItem[] }) {
       </footer>
 
       <BottomNav />
-    </div>
+    </main>
   );
 }
 
@@ -341,63 +299,16 @@ function Section({
   icon: "bookmark" | "bookopen" | "star" | "chart" | "clock";
   children: React.ReactNode;
 }) {
+  if (count === 0) return null;
   return (
-    // scroll-mt 로 sticky 헤더가 없어도 위쪽 여유 — 통계 카드에서 점프 시
-    // 섹션 제목이 화면 최상단에 딱 붙어 잘리지 않도록.
     <section id={id} className="mb-8 scroll-mt-4">
       <h2 className="mb-3 flex items-baseline gap-2 text-lg font-bold text-[var(--color-text)]">
         <SectionIcon name={icon} />
         {title}
-        {count > 0 && (
-          <span className="text-xs font-normal text-[var(--color-text-muted)]">
-            {count}
-          </span>
-        )}
+        <span className="text-xs font-normal tabular-nums text-[var(--color-text-soft)]">{count}</span>
       </h2>
       {children}
     </section>
-  );
-}
-
-function StatCard({
-  href,
-  label,
-  value,
-  sub,
-  accent,
-}: {
-  href: string;
-  label: string;
-  value: number;
-  sub?: string;
-  accent: "brand" | "amber";
-  // icon: 호환을 위해 받지만 더 이상 시각적으로 렌더하지 않음
-  // (raw 숫자에 시선을 집중시키려고).
-  icon?: "bookmark" | "star" | "clock";
-}) {
-  const colorClasses =
-    accent === "amber"
-      ? "text-amber-500"
-      : "text-[var(--color-brand-strong)]";
-  return (
-    <a
-      href={href}
-      className="group flex flex-col gap-0.5 px-1 py-2 text-left transition active:scale-[0.98]"
-    >
-      <span className="text-[11px] font-medium text-[var(--color-text-soft)]">
-        {label}
-      </span>
-      <span className="flex items-baseline gap-1.5">
-        <span className={`text-[28px] font-bold tabular-nums leading-none ${colorClasses}`}>
-          {value}
-        </span>
-        {sub && (
-          <span className="text-[12px] text-[var(--color-text-muted)] tabular-nums">
-            {sub}
-          </span>
-        )}
-      </span>
-    </a>
   );
 }
 
@@ -453,14 +364,6 @@ function SectionIcon({
         </>
       )}
     </svg>
-  );
-}
-
-function Empty({ text }: { text: string }) {
-  return (
-    <p className="py-6 text-center text-[12px] text-[var(--color-text-muted)] leading-relaxed">
-      {text}
-    </p>
   );
 }
 

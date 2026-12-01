@@ -6,8 +6,6 @@ import Link from "next/link";
 import { localListPath, readListReturn } from "@/lib/list-navigation";
 import { seriesLabel } from "@/lib/series";
 import { seriesPath } from "@/lib/series-pages";
-import { formatDate } from "@/lib/format";
-import { STORY_CATEGORY_LABEL } from "@/lib/types";
 import type { StoryDetail, StoryListItem } from "@/lib/types";
 import { useBodyScrollLock } from "@/lib/use-body-scroll-lock";
 import { useDocumentKeydown } from "@/lib/use-document-keydown";
@@ -265,22 +263,6 @@ export function StoryViewer({
     >
       {/* Outer dark gutter; inner shell grows on larger viewports */}
       <div className="absolute inset-0 mx-auto max-w-[480px] md:max-w-[560px] lg:max-w-[720px] flex flex-col bg-[#0a0612] shadow-2xl">
-        <ViewerTopBar
-          visible={barVisible}
-          titleId={titleId}
-          story={story}
-          yearLabel={yearLabel}
-          barClassTop={barClassTop}
-          scrollProgress={scrollProgress}
-          closeBtnRef={closeBtnRef}
-          onClose={goClose}
-          isFavorite={isFavorite}
-          onToggleFavorite={toggleFavorite}
-          isBookmarked={isBookmarked}
-          onToggleBookmark={toggleBookmark}
-        />
-
-        {/* Content */}
         <div
           ref={scrollRef}
           className="flex-1 overflow-y-auto overflow-x-hidden overscroll-contain no-scrollbar"
@@ -289,15 +271,18 @@ export function StoryViewer({
           onTouchStart={onTouchStart}
           onTouchEnd={onTouchEnd}
         >
-          <header className="px-5 pb-6 pt-20 text-white" onClick={(event) => event.stopPropagation()}>
-            <nav aria-label="현재 위치" className="flex flex-wrap items-center gap-x-2 text-xs text-white/75">
-              <Link href="/" prefetch={false} className="inline-flex min-h-11 items-center hover:underline">테런 스토리</Link>
-              <span aria-hidden="true">/</span>
-              <Link href={seriesPath(label)} prefetch={false} className="inline-flex min-h-11 items-center hover:underline">{label} 회차 모음</Link>
-            </nav>
-            <h1 className="mt-2 text-xl font-bold leading-snug">{story.subject}</h1>
-            <p className="mt-2 text-sm text-white/70">테일즈런너 {STORY_CATEGORY_LABEL[story.category] ?? "스토리"} · {formatDate(story.openDt)} 공개</p>
-          </header>
+          <ViewerTopBar
+            visible={barVisible}
+            titleId={titleId}
+            story={story}
+            barClassTop={barClassTop}
+            closeBtnRef={closeBtnRef}
+            onClose={goClose}
+            isFavorite={isFavorite}
+            onToggleFavorite={toggleFavorite}
+            isBookmarked={isBookmarked}
+            onToggleBookmark={toggleBookmark}
+          />
           <ViewerMedia story={story} restoreThrough={restoreThrough} />
           <ViewerEndCta
             storyId={story.id}
@@ -307,6 +292,11 @@ export function StoryViewer({
             onNext={goNext}
             onClose={goClose}
           />
+          <nav aria-label="회차 경로" className="flex flex-wrap justify-center gap-x-5 px-4 pb-28 text-sm text-white/75"
+            onClick={(event) => event.stopPropagation()}>
+            <Link href={seriesPath(label)} prefetch={false} className="inline-flex min-h-11 items-center underline underline-offset-4">{label} 회차 모음</Link>
+            <Link href="/" prefetch={false} className="inline-flex min-h-11 items-center underline underline-offset-4">전체 시리즈</Link>
+          </nav>
         </div>
 
         <ViewerBottomBar

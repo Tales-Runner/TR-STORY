@@ -9,9 +9,7 @@ export function ViewerTopBar({
   visible,
   titleId,
   story,
-  yearLabel,
   barClassTop,
-  scrollProgress,
   closeBtnRef,
   onClose,
   isFavorite,
@@ -22,9 +20,7 @@ export function ViewerTopBar({
   visible: boolean;
   titleId: string;
   story: StoryDetail;
-  yearLabel: string;
   barClassTop: string;
-  scrollProgress: number;
   closeBtnRef: RefObject<HTMLButtonElement | null>;
   onClose: () => void;
   isFavorite: boolean;
@@ -33,10 +29,11 @@ export function ViewerTopBar({
   onToggleBookmark: () => void;
 }) {
   return (
-    <div
+    <header
       data-viewer-toolbar
       inert={!visible}
-      className={`absolute top-0 left-0 right-0 z-10 flex items-center justify-between border-b border-white/10 bg-[#13101f]/95 backdrop-blur-md px-3 py-2 transition-all duration-200 ${barClassTop}`}
+      onClick={(event) => event.stopPropagation()}
+      className={`sticky top-0 z-10 flex items-center justify-between border-b border-white/10 bg-[#13101f]/95 px-3 py-2 backdrop-blur-md transition duration-200 ${barClassTop}`}
       style={{ paddingTop: "calc(0.5rem + env(safe-area-inset-top, 0px))" }}
     >
       <button
@@ -56,18 +53,14 @@ export function ViewerTopBar({
         </svg>
       </button>
       <div className="min-w-0 flex-1 px-2">
-        <h2
+        <h1
           id={titleId}
-          className="text-sm font-bold truncate text-center"
-          style={{
-            opacity: Math.max(0.4, 1 - scrollProgress * 1.2),
-            color: "rgba(255,255,255,0.95)",
-          }}
+          className="break-words text-center text-sm font-semibold leading-snug text-white"
         >
           {story.subject}
-        </h2>
-        <p className="text-[11px] text-white/40 text-center">
-          {formatDate(story.openDt)} · {yearLabel}
+        </h1>
+        <p className="mt-0.5 text-center text-xs text-white/70">
+          {formatDate(story.openDt)}
         </p>
       </div>
       <div className="shrink-0 flex items-center gap-1">
@@ -122,7 +115,7 @@ export function ViewerTopBar({
           </svg>
         </button>
       </div>
-    </div>
+    </header>
   );
 }
 
