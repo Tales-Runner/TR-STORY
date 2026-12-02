@@ -3,7 +3,11 @@
 import { useMemo, useState, useCallback, useEffect, useRef } from "react";
 import Link from "next/link";
 import { dataMeta } from "@/lib/api";
-import { formatISODate } from "@/lib/format";
+import {
+  formatISODate,
+  daysAgo,
+  relativeDays,
+} from "@/lib/format";
 import type { StoryListItem } from "@/lib/types";
 import { useReadStatus } from "@/lib/use-read-status";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
@@ -19,7 +23,9 @@ import {
   groupVisibleStories,
   type SeriesCardData,
 } from "@/lib/story-selectors";
+import { BottomNav } from "./bottom-nav";
 import { useHomeFilters } from "@/lib/use-home-filters";
+import { useClientNow } from "@/lib/use-client-now";
 import { readListReturn, rememberList } from "@/lib/list-navigation";
 import {
   FilterSelect,
@@ -38,6 +44,7 @@ export function HomeShell({ stories }: { stories: StoryListItem[] }) {
   const unreadOnly = filters.status === "unread";
   const continueOnly = filters.status === "continue";
   const bookmarkOnly = filters.status === "bookmark";
+  const now = useClientNow();
   const [showFilters, setShowFilters] = useState(false);
 
 
@@ -224,44 +231,39 @@ export function HomeShell({ stories }: { stories: StoryListItem[] }) {
   const resumeEpisode = getContinueReading(selectedSeries, progress, lastReadAt, 1)[0];
   const selectedReadCount = seriesReadCounts.get(seriesFilter) ?? 0;
   const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
-  const SiteTitle = seriesFilter === "all" ? "h1" : "div";
-  const hasPanelFilters = yearFilter !== "all" || seriesFilter !== "all" || filters.status !== "all" || sort !== "desc";
 
   return (
-    <div className="mx-auto w-full max-w-[1160px] px-4 pb-8 sm:px-6 lg:px-8"
+    <div className="mx-auto w-full max-w-[1280px] pb-28 md:pb-12"
       onClickCapture={(event) => {
         const link = (event.target as Element).closest("a");
         if (link?.getAttribute("href")?.startsWith(basePath + "/stories/")) rememberList(visibleCount);
       }}>
-      <header className="flex items-baseline justify-between gap-4 pt-4 sm:pt-7">
-        <SiteTitle className="home-wordmark">
-          <a href={`${basePath}/`}>테런 스토리</a>
-        </SiteTitle>
-        <Link href="/me/" prefetch={false}
-          className="inline-flex min-h-11 items-center text-sm text-[var(--color-text-soft)] underline-offset-4 hover:underline">
-          마이페이지
-        </Link>
-      </header>
-      <div className="sticky top-0 z-30 bg-white">
-        <nav aria-label="작품 탐색" className="flex items-center gap-3 border-b border-[var(--color-text)] sm:gap-6">
-          <ViewTab active={view === "series"} onClick={() => update({ view: "series", series: "all" }, true)} count={seriesCards.length}>
-            시리즈
-          </ViewTab>
-          <ViewTab active={view === "episode"} onClick={() => update({ view: "episode" }, true)} count={filtered.length}>
-            회차
-          </ViewTab>
-          <div className="relative ml-auto w-36 min-w-0 shrink sm:w-52">
+      {/* Search and view switch stay visible; secondary filters expand on demand. */}
+      <header className="sticky top-0 z-30 bg-white">
+        <div className="flex items-center gap-2 px-4 py-2.5">
+          <Link
+            href="/"
+            prefetch={false}
+            className="flex items-center gap-2 font-bold text-[var(--color-text)] shrink-0"
+          >
+            <span className="inline-flex w-8 h-8 items-center justify-center rounded-lg bg-[var(--color-brand)] text-white text-[11px] font-bold">
+              TR
+            </span>
+            <span className="text-base hidden xs:inline sm:inline">테런 스토리</span>
+          </Link>
+
+          {/* Search input — borderless, surface-tinted background */}
+          <div className="relative flex-1 min-w-0">
             <input
               type="search"
               value={q}
               onChange={(e) => update({ q: e.target.value })}
-              placeholder="작품 검색"
+              placeholder="제목·태그 검색"
               aria-label="제목·태그 검색"
-              className={`h-11 w-full rounded-none bg-transparent pl-6 text-[var(--color-text)] placeholder:text-[var(--color-text-soft)] focus-visible:outline-2 focus-visible:-outline-offset-2 [&::-webkit-search-cancel-button]:appearance-none ${q ? "pr-10" : "pr-1"}`}
+              className="w-full rounded-full bg-[var(--color-surface-alt)] pl-9 pr-12 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-muted)] focus:outline-none focus:bg-white focus:ring-1 focus:ring-[var(--color-text)]/10"
             />
             <svg
-              className="pointer-events-none absolute left-1 top-1/2 -translate-y-1/2 text-[var(--color-text-soft)]"
-              aria-hidden="true"
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--color-text-muted)]"
               width="14"
               height="14"
               viewBox="0 0 20 20"
@@ -293,16 +295,27 @@ export function HomeShell({ stories }: { stories: StoryListItem[] }) {
             )}
           </div>
 
-          <button type="button" aria-expanded={showFilters} aria-controls="home-filters"
-            onClick={() => setShowFilters((shown) => !shown)}
-            className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-end gap-1 text-[var(--color-text-soft)] hover:text-[var(--color-text)]">
-            <span className={hasPanelFilters ? "text-sm font-semibold text-[var(--color-brand-strong)]" : "text-sm"}>
-              {showFilters ? "필터 닫기" : "필터"}{hasPanelFilters && <span className="sr-only"> 적용 중</span>}
-            </span>
-          </button>
-        </nav>
+          {/* Desktop-only 마이페이지 링크 — 모바일은 BottomNav 가 담당 */}
+          <Link
+            href="/me/"
+            prefetch={false}
+            title="내 책갈피 · 읽은 회차 모아보기"
+            className="hidden md:inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 text-[12px] font-medium text-[var(--color-text-soft)] hover:bg-[var(--color-surface-alt)] hover:text-[var(--color-text)]"
+          >
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none">
+              <circle cx="12" cy="8" r="4" stroke="currentColor" strokeWidth="1.8" />
+              <path
+                d="M4 21c0-4 4-7 8-7s8 3 8 7"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+              />
+            </svg>
+            마이페이지
+          </Link>
+        </div>
 
-        <div id="home-filters" hidden={!showFilters} className="border-b border-[var(--color-border)] pt-2">
+        <div id="home-filters" hidden={!showFilters}>
         {/* Secondary filters expand on demand. */}
         <div className="flex items-center gap-2 px-3 pb-2">
           <div className="flex-1 min-w-0 overflow-x-auto no-scrollbar">
@@ -438,9 +451,44 @@ export function HomeShell({ stories }: { stories: StoryListItem[] }) {
         </div>
 
         </div>
-      </div>
+        {/* View tabs */}
+        <div className="flex items-end px-4 border-b border-[var(--color-border)]">
+          <ViewTab
+            active={view === "series"}
+            onClick={() => update({ view: "series", series: "all" }, true)}
+            count={seriesCards.length}
+          >
+            시리즈
+          </ViewTab>
+          <ViewTab
+            active={view === "episode"}
+            onClick={() => update({ view: "episode" }, true)}
+            count={filtered.length}
+          >
+            회차
+          </ViewTab>
+          <button type="button" aria-expanded={showFilters} aria-controls="home-filters"
+            onClick={() => setShowFilters((shown) => !shown)}
+            className="ml-auto min-h-11 px-3 text-sm text-[var(--color-text-soft)]">
+            {showFilters ? "필터 닫기" : "필터"}{(yearFilter !== "all" || seriesFilter !== "all" || filters.status !== "all") && " · 적용 중"}
+          </button>
+        </div>
+      </header>
 
-      <main aria-label="테일즈런너 웹툰 목록" className="pt-4 sm:pt-5">
+      {/* Body */}
+      <main className="px-4 pt-5">
+        {seriesFilter === "all" && <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+          <h1 className="text-xl font-bold">테일즈런너 웹툰</h1>
+          {now !== null && daysAgo(dataMeta.updatedAt, now) >= 30 && (
+            <p className="text-xs text-[var(--color-text-soft)]">
+              {formatISODate(dataMeta.updatedAt)} 기준 ·{" "}
+              <a href="https://tr.game.onstove.com/archive/trstory" target="_blank" rel="noreferrer"
+                className="underline underline-offset-2" aria-label="공식 페이지에서 최신 회차 확인">
+                최신 회차 확인 ↗
+              </a>
+            </p>
+          )}
+        </div>}
         {seriesFilter !== "all" && (
           <section aria-label="선택한 시리즈" className="mb-6 space-y-3 border-b border-[var(--color-border)] pb-5">
             <button onClick={() => update({ series: "all", view: "series", sort: "desc" }, true)}
@@ -517,7 +565,7 @@ export function HomeShell({ stories }: { stories: StoryListItem[] }) {
               조건에 맞는 시리즈가 없습니다.
             </div>
           ) : (
-            <ul className="grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 sm:gap-x-5 lg:grid-cols-4 lg:gap-x-6 lg:gap-y-8">
+            <ul className="grid grid-cols-2 gap-x-4 gap-y-5 sm:grid-cols-3 lg:grid-cols-4 lg:gap-x-6 lg:gap-y-7">
               {seriesCards.map((sc) => (
                 <li key={`series-${sc.label}`}>
                   <SeriesCard data={sc} inProgress={readingSeries.has(sc.label)} />
@@ -582,16 +630,55 @@ export function HomeShell({ stories }: { stories: StoryListItem[] }) {
           </div>
         )}
 
+        <div className="mt-12 mb-6 px-2 text-center text-xs text-[var(--color-text-soft)] leading-relaxed space-y-2">
+          <p>
+            <span title={dataMeta.updatedAt}>
+              마지막 데이터 갱신:{" "}
+              <span className="font-semibold text-[var(--color-text-soft)]">
+                {formatISODate(dataMeta.updatedAt)}
+              </span>{" "}
+              {now !== null && "(" + relativeDays(dataMeta.updatedAt, now) + ")"}
+            </span>
+            {now !== null && daysAgo(dataMeta.updatedAt, now) >= 30 && (
+              <>
+                {" · "}
+                <a
+                  href="https://tr.game.onstove.com/archive/trstory"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="underline text-amber-600"
+                >
+                  공식 페이지에서 최신 회차 확인 →
+                </a>
+              </>
+            )}
+          </p>
+          <p>
+            데이터 출처:{" "}
+            <a
+              href="https://tr.game.onstove.com/archive/trstory"
+              target="_blank"
+              rel="noreferrer"
+              className="underline"
+            >
+              테일즈런너 공식 라이브러리
+            </a>
+            .<br />
+            본 사이트는 모바일 가독성을 위한 비공식 미러로, 모든 콘텐츠
+            권리는 RHAON Entertainment 및 Blomics 에 있습니다.
+          </p>
+          <p>
+            <Link
+              href="/privacy"
+              className="underline text-[var(--color-text-soft)] hover:text-[var(--color-brand)]"
+            >
+              개인정보 처리 안내
+            </Link>
+          </p>
+        </div>
       </main>
-      <footer className="mt-12 space-y-1.5 border-t border-[var(--color-border)] pt-4 text-xs leading-relaxed text-[var(--color-text-soft)]">
-        <p>
-          <time dateTime={dataMeta.updatedAt}>{formatISODate(dataMeta.updatedAt)}</time> 자료 기준 ·{" "}
-          <a href="https://tr.game.onstove.com/archive/trstory" target="_blank" rel="noreferrer"
-            className="underline underline-offset-2">공식 라이브러리에서 최신 회차 확인 ↗</a>
-        </p>
-        <p>비공식 뷰어 · 콘텐츠 권리 RHAON Entertainment 및 Blomics</p>
-        <Link href="/privacy" className="inline-block underline underline-offset-2">개인정보 처리 안내</Link>
-      </footer>
+
+      <BottomNav />
     </div>
   );
 }

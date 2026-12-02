@@ -62,18 +62,24 @@ export function ViewTab({
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`relative inline-flex min-h-11 min-w-11 shrink-0 items-center gap-1 text-sm transition-colors ${
+      className={`relative inline-flex items-baseline gap-1.5 px-4 py-2.5 text-sm font-bold transition-colors ${
         active
           ? "text-[var(--color-text)]"
-          : "text-[var(--color-text-soft)] hover:text-[var(--color-text)]"
+          : "text-[var(--color-text-muted)] hover:text-[var(--color-text-soft)]"
       }`}
     >
-      <span className={active ? "font-semibold" : "font-normal"}>{children}</span>
-      <span className="sr-only text-xs tabular-nums text-[var(--color-text-soft)] sm:not-sr-only">{count}</span>
+      {children}
+      <span
+        className={`text-[11px] font-medium tabular-nums ${
+          active ? "text-[var(--color-brand)]" : "text-[var(--color-text-muted)]"
+        }`}
+      >
+        {count}
+      </span>
       {active && (
         <span
           aria-hidden
-          className="absolute inset-x-0 bottom-0 h-0.5 bg-[var(--color-text)]"
+          className="absolute left-2 right-2 bottom-0 h-[2px] rounded-full bg-[var(--color-text)]"
         />
       )}
     </button>
@@ -171,9 +177,9 @@ export function SeriesCard({
     <Link
       href={seriesPath(data.label)}
       prefetch={false}
-      className="group block w-full rounded-sm text-left focus-visible:outline-2 focus-visible:outline-offset-4"
+      className="group block w-full rounded-md text-left"
     >
-      <div className="relative aspect-[3/4] overflow-hidden rounded-[3px] bg-[var(--color-surface-alt)]">
+      <div className="relative aspect-[3/4] overflow-hidden rounded-md bg-[var(--color-surface-alt)]">
         {data.latestThumbnail && (
           /* eslint-disable-next-line @next/next/no-img-element */
           <img
@@ -209,11 +215,11 @@ export function SeriesCard({
           </div>
         )}
       </div>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 pt-2">
-        <h2 className="min-w-0 break-keep text-base font-semibold leading-snug tracking-tight text-[var(--color-text)] group-hover:underline underline-offset-4">
+      <div className="pt-2.5">
+        <h2 className="text-[15px] font-semibold leading-snug text-[var(--color-text)] group-hover:underline underline-offset-4">
           {data.label}
         </h2>
-        <p className="text-xs leading-snug tabular-nums text-[var(--color-text-soft)]">
+        <p className="mt-0.5 text-xs tabular-nums text-[var(--color-text-soft)]">
           {readingLabel}
           {data.count < data.totalCount && ` · ${data.count}편 일치`}
         </p>
