@@ -62,24 +62,18 @@ export function ViewTab({
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`relative inline-flex items-baseline gap-1.5 px-4 py-2.5 text-sm font-bold transition-colors ${
+      className={`relative inline-flex min-h-11 min-w-11 shrink-0 items-center gap-1 text-sm transition-colors ${
         active
           ? "text-[var(--color-text)]"
-          : "text-[var(--color-text-muted)] hover:text-[var(--color-text-soft)]"
+          : "text-[var(--color-text-soft)] hover:text-[var(--color-text)]"
       }`}
     >
-      {children}
-      <span
-        className={`text-[11px] font-medium tabular-nums ${
-          active ? "text-[var(--color-brand)]" : "text-[var(--color-text-muted)]"
-        }`}
-      >
-        {count}
-      </span>
+      <span className={active ? "font-semibold" : "font-normal"}>{children}</span>
+      <span className="sr-only text-xs tabular-nums text-[var(--color-text-soft)] sm:not-sr-only">{count}</span>
       {active && (
         <span
           aria-hidden
-          className="absolute left-2 right-2 bottom-0 h-[2px] rounded-full bg-[var(--color-text)]"
+          className="absolute inset-x-0 bottom-0 h-0.5 bg-[var(--color-text)]"
         />
       )}
     </button>
@@ -140,6 +134,27 @@ const CATEGORY_BG: Record<number, string> = {
   2: "bg-rose-500",
 };
 
+// 가로 원화에서 세로 표지에 남길 구도. 검색으로 대표 회차가 바뀌면 그 회차의 값을 쓴다.
+const COVER_POSITION: Partial<Record<number, number>> = {
+  61: 5,    // 도화연가, 왼쪽 인물의 눈
+  75: 96,   // 차원관리국, 오른쪽 인물
+  85: 95,   // 저승컴퍼니, 책을 든 인물
+  119: 15,  // 테일즈 드림
+  143: 17,  // 언더월드
+  156: 4,   // 테일즈 시크릿
+  161: 63,  // 체이서, 그 후 이야기
+  162: 4,   // 이매망량
+  173: 68,  // 라라의 이야기
+  174: 80,  // 하랑의 이야기
+  175: 67,  // 라라in 테일즈 아카데미
+  181: 9,   // 시즌1 에필로그
+  217: 14,  // 카오스 냉기의 얼음산맥, 달
+  229: 79,  // 카오스 제너레이션
+  238: 75,  // 캐릭터 스토리, 마키
+  256: 24,  // 라스트 카오스, 책상 앞 인물
+  265: 57,  // 테일즈 아틀리에
+};
+
 export function SeriesCard({
   data,
   inProgress,
@@ -156,9 +171,9 @@ export function SeriesCard({
     <Link
       href={seriesPath(data.label)}
       prefetch={false}
-      className="group block w-full rounded-md text-left"
+      className="group block w-full rounded-sm text-left focus-visible:outline-2 focus-visible:outline-offset-4"
     >
-      <div className="relative aspect-[560/316] overflow-hidden rounded-md bg-[var(--color-surface-alt)]">
+      <div className="relative aspect-[3/4] overflow-hidden rounded-[3px] bg-[var(--color-surface-alt)]">
         {data.latestThumbnail && (
           /* eslint-disable-next-line @next/next/no-img-element */
           <img
@@ -171,7 +186,8 @@ export function SeriesCard({
             onError={(e) => {
               e.currentTarget.style.display = "none";
             }}
-            className="h-full w-full object-contain"
+            className="h-full w-full object-cover"
+            style={{ objectPosition: `${COVER_POSITION[data.sampleStory.id] ?? 50}% center` }}
           />
         )}
         {isVideo && (
@@ -193,11 +209,11 @@ export function SeriesCard({
           </div>
         )}
       </div>
-      <div className="pt-2.5">
-        <h2 className="text-[15px] font-semibold leading-snug text-[var(--color-text)] group-hover:underline underline-offset-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5 pt-2">
+        <h2 className="min-w-0 break-keep text-base font-semibold leading-snug tracking-tight text-[var(--color-text)] group-hover:underline underline-offset-4">
           {data.label}
         </h2>
-        <p className="mt-0.5 text-xs tabular-nums text-[var(--color-text-soft)]">
+        <p className="text-xs leading-snug tabular-nums text-[var(--color-text-soft)]">
           {readingLabel}
           {data.count < data.totalCount && ` · ${data.count}편 일치`}
         </p>
