@@ -1,0 +1,188 @@
+/* 홈, 작품 목록, 작품 상세에서 같은 탐색 위치를 유지한다. */
+.story-home { --ink: #363f72; --subtle: #686b7c; --wash: #f2f4fa; --ease: cubic-bezier(.22,.75,.28,1); }
+.story-home :where(button,select,summary) { cursor: pointer; }
+.story-home :where(h1,h2,h3,strong,button) { word-break: keep-all; overflow-wrap: anywhere; }
+.story-home :where(button,a) { -webkit-tap-highlight-color: transparent; }
+.shelf-header { position: sticky; top: 0; z-index: 5; background: #fff; }
+.shelf-bar, .shelf-brand, .shelf-tools, .shelf-tab, .shelf-filter, .view-switch { display: flex; align-items: center; }
+.shelf-bar { gap: clamp(18px, 4.5vw, 60px); min-height: 76px; }
+.shelf-brand { gap: 7px; color: var(--ink); font-size: clamp(21px,2.2vw,27px); font-weight: 700; letter-spacing: -.06em; white-space: nowrap; }
+.shelf-tools { gap: clamp(18px, 2.7vw, 38px); }
+.shelf-tab, .view-switch button { position: relative; min-height: 44px; font-size: 16px; font-weight: 500; white-space: nowrap; letter-spacing: -.035em; color: var(--subtle); }
+.shelf-tab::after, .view-switch button::after {
+  content: ""; position: absolute; bottom: 0; left: 0; width: 100%; height: 3px;
+  background: var(--ink); border-radius: 2px; transform: scaleX(0);
+}
+.shelf-tab[aria-current], .view-switch [aria-pressed="true"] { font-weight: 700; color: var(--ink); }
+.shelf-tab[aria-current]::after, .view-switch [aria-pressed="true"]::after { transform: scaleX(1); }
+.shelf-search { position: relative; margin-left: auto; width: min(30%, 304px); }
+.shelf-search input { width: 100%; height: 42px; padding: 0 36px 0 39px; border-radius: 8px; background: #f4f5f8; font-size: 14px; }
+.shelf-search input::placeholder { color: var(--subtle); }
+.shelf-search input::-webkit-search-cancel-button { appearance: none; }
+.shelf-search > svg { position: absolute; top: 50%; left: 13px; transform: translateY(-50%); color: var(--subtle); pointer-events: none; }
+.shelf-search button { display: grid; place-items: center; position: absolute; inset: 0 0 0 auto; width: 40px; color: var(--ink); }
+
+/* 작품 원화와 문장이 각각 한 번씩 보이도록 분리한다. */
+.featured { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(305px, 1fr); align-items: stretch; gap: clamp(26px, 4.6vw, 62px); }
+.featured-art { display: block; align-self: center; border-radius: 9px; touch-action: pan-y pinch-zoom; }
+.featured-art img, .character-intro img { width: 100%; height: 100%; object-fit: contain; }
+.featured-info { position: relative; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; padding-block: 18px 52px; }
+.work-info { display: flex; align-items: center; gap: 14px; color: var(--subtle); font-size: 14px; white-space: pre-wrap; font-variant-numeric: tabular-nums; }
+.work-info span:first-child { font-weight: 700; color: var(--ink); }
+.featured-copy h1 { margin: 12px 0 14px; font-size: clamp(32px, 4.1vw, 50px); font-weight: 700; line-height: 1.16; letter-spacing: -.055em; }
+.featured-copy blockquote { font-size: clamp(15px, 1.6vw, 18px); color: #545664; word-break: keep-all; line-height: 1.65; }
+.featured-actions { display: flex; align-items: center; gap: 26px; margin-top: clamp(14px, 2.6vw, 32px); }
+.read-button, .library-empty > a, .series-read-action {
+  display: inline-flex; justify-content: center; align-items: center; min-height: 46px; gap: 14px;
+  font-size: 15px; border-radius: 7px; padding: 10px 21px; background: var(--ink); color: white; font-weight: 700;
+}
+.featured-actions a + a, .browse-back, .library-link, .collection-heading a { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; color: var(--subtle); font-size: 14px; font-weight: 500; }
+.feature-controls { position: absolute; bottom: 0; left: -12px; display: flex; align-items: center; color: var(--subtle); font-size: 13px; font-variant-numeric: tabular-nums; }
+.feature-controls button { display: grid; place-items: center; width: 42px; height: 44px; font: 28px/1 Arial,sans-serif; border-radius: 50%; color: var(--ink); }
+.feature-controls span { min-width: 39px; text-align: center; }
+.feature-controls b { color: var(--ink); }
+.collection { margin-top: clamp(24px,3.6vw,44px); }
+.collection-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.collection-heading h2, .character-intro h2 { font-weight: 700; font-size: clamp(20px, 2.2vw, 25px); letter-spacing: -.045em; }
+.collection-heading a span { font: 22px/1 Arial,sans-serif; }
+.collection .shelf-grid { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 24px 18px; }
+.chronology { display: grid; grid-template-columns: repeat(7, minmax(0,1fr)); gap: 14px; }
+.chronology time { display: block; color: var(--ink); font-size: 13px; margin-bottom: 6px; font-weight: 700; }
+.chronology h3 { font-size: 15px; }
+.chronology h3 span { display: none; }
+.shelf-resume-link { min-width: 0; }
+.shelf-resume-link img { width: min(27%,92px); }
+.shelf-resume-caption span + span { white-space: nowrap; }
+.shelf-resume li:only-child { flex-basis: min(100%, 500px); }
+.home-queue .collection-heading { margin-bottom: 0; }
+
+/* 작품과 회차는 목록 안에서 전환한다. */
+.section-title, .reading-library h1 { letter-spacing: -.045em; line-height: 1.3; font-weight: 700; font-size: clamp(24px, 2.8vw, 32px); }
+.catalog-heading, .catalog-tools { display: flex; gap: 12px; align-items: center; }
+.catalog-heading span, .character-intro h2 span { font-size: 14px; color: var(--subtle); font-weight: 400; letter-spacing: 0; }
+.catalog-tools { margin: 12px 0 22px; }
+.view-switch { gap: 22px; }
+.shelf-gallery-tools select, .shelf-filter { cursor: pointer; min-height: 44px; color: var(--subtle); }
+.shelf-filter[aria-expanded="true"], .shelf-status [aria-pressed="true"] { color: var(--ink); font-weight: 700; background: var(--wash); }
+.shelf-shortcut { word-break: keep-all; }
+.direct-episode { width: 100%; margin-top: 12px; word-break: keep-all; }
+.shelf-shortcut span:nth-last-child(2) { flex-basis: 48px; }
+.episode-groups, .series-page, .reading-library { max-width: 916px; margin-inline: auto; }
+.episode-groups section { margin-bottom: 24px; }
+.episode-groups h2, .history-day h2 { color: var(--ink); font-weight: 700; }
+.character-picker { display: flex; flex-wrap: wrap; gap: 2px 5px; margin: 14px -8px 24px; }
+.character-picker button { min-height: 42px; padding: 0 13px; border-radius: 7px; font-size: 15px; color: var(--subtle); }
+.character-picker button[aria-pressed="true"] { color: white; background: var(--ink); font-weight: 700; }
+.character-results { display: grid; align-items: start; grid-template-columns: 1fr 1.65fr; gap: 5%; }
+.character-intro { position: sticky; top: 100px; }
+.character-intro img { aspect-ratio: 560 / 316; border-radius: 7px; margin-bottom: 14px; }
+.character-intro p { font-size: 14px; color: var(--subtle); word-break: keep-all; margin-top: 6px; }
+.character-results ol { min-width: 0; }
+.series-page, .reading-library { padding: 0 20px 60px; }
+.reading-library { max-width: 750px; padding-top: 22px; }
+.browse-back { max-width: 100%; }
+.browse-back span:last-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.series-list-header { top: 76px; }
+.work-title, .favorite-button { display: flex; align-items: center; }
+.work-title { margin-top: 8px; gap: 14px; justify-content: space-between; }
+.favorite-button { gap: 6px; color: var(--subtle); flex-shrink: 0; justify-content: center; min-height: 44px; min-width: 56px; font-size: 14px; }
+.favorite-button[aria-pressed="true"] { color: var(--ink); font-weight: 700; }
+.series-read-action { gap: 9px; font-size: 14px; padding-inline: 14px; }
+.series-read-action small { text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+.related-works { display: flex; gap: 22px; flex-wrap: wrap; margin-top: 36px; justify-content: space-between; }
+.related-works a, .liked-work, .liked-work a { display: flex; align-items: center; gap: 14px; }
+.related-works img, .liked-work img { object-fit: contain; border-radius: 5px; }
+.related-works small, .liked-work small, .related-works strong { display: block; }
+.related-works small, .liked-work small { color: var(--subtle); font-size: 13px; margin-block: 4px; }
+.library-switch { margin: 12px 0 24px; }
+.library-queue li, .legacy-entry, .progress-list a, .history-day li { display: flex; align-items: center; gap: 12px; }
+.library-queue li { margin-bottom: 14px; }
+.library-queue li > a:first-child, .history-day li > div { flex: 1; min-width: 0; }
+.history-day { margin-top: 24px; }
+.history-day time { font-variant-numeric: tabular-nums; font-size: 12px; color: var(--subtle); }
+.legacy-entry, .liked-work, .progress-list a { justify-content: space-between; padding-block: 10px; }
+.legacy-entry button, .liked-work button, .progress-list span, .progress-list summary { font-size: 14px; color: var(--ink); white-space: nowrap; min-height: 44px; line-height: 44px; }
+.progress-list { margin-top: 18px; }
+.library-empty { text-align: center; padding: 60px 4px; word-break: keep-all; }
+.library-empty h2 { font-size: 20px; font-weight: 700; }
+.library-empty p { font-size: 14px; color: var(--subtle); margin: 8px 0 24px; }
+@media (max-width: 960px) {
+  .chronology { display: flex; overflow-x: auto; gap: 16px; scroll-snap-type: x proximity; padding: 6px 4px 12px; margin: -6px -4px 0; }
+  .chronology li { flex: 0 0 clamp(148px, 36vw, 206px); scroll-snap-align: start; }
+}
+@media (max-width: 799px) {
+  .shelf-bar { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 18px; padding: 10px 0 6px; }
+  .shelf-brand svg { width: 25px; }
+  .shelf-search { grid-area: 1 / 2; width: 100%; max-width: 360px; }
+  .shelf-search input { height: 40px; font-size: 16px; padding-inline: 32px 12px; }
+  .shelf-search input::placeholder { font-size: 13px; }
+  .shelf-search:has(button) input { padding-right: 33px; }
+  .shelf-search > svg { left: 9px; width: 16px; }
+  .shelf-tools { grid-column: 1 / -1; gap: 12px; justify-content: space-between; }
+  .shelf-tab { justify-content: center; padding: 0 6px; font-size: 16px; min-width: 44px; }
+  .series-list-header { top: 104px; }
+  .featured { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .featured-info { padding: 0; }
+  .featured-copy h1 { font-size: clamp(26px, 5.5vw, 34px); margin: 5px 0; }
+  .featured-actions { margin-top: 16px; gap: 20px; }
+  .feature-controls { left: auto; right: -10px; bottom: 1px; }
+  .collection .shelf-grid { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 22px 14px; }
+  .character-results { display: block; }
+  .character-intro { position: static; }
+  .character-intro img { display: none; }
+  .character-intro p { font-size: 13px; margin-bottom: 10px; }
+  .character-picker { gap: 0; margin-block: 10px 16px; }
+  .character-picker button { padding-inline: 10px; font-size: 14px; }
+  .library-switch { justify-content: space-between; gap: 0; }
+  .library-switch button { font-size: 15px; }
+  .history-day time { display: none; }
+  .related-works { gap: 16px; }
+  .catalog-tools { margin: 6px 0 16px; }
+  .catalog-heading { gap: 9px; }
+  .work-info { font-size: 13px; }
+  .view-switch:not(.library-switch) { gap: 16px; }
+  .character-intro h2 { font-size: 21px; }
+}
+@media (max-width: 420px) {
+  .library-queue li { display: block; }
+  .library-queue .library-link { display: flex; justify-content: flex-end; font-size: 13px; }
+  .featured-actions { gap: 14px; }
+  .read-button { gap: 7px; font-size: 14px; padding-inline: 15px; }
+  .feature-controls button { width: 39px; }
+  .shelf-search input { padding-right: 4px; }
+}
+@media (max-width: 359px) {
+  .shelf-brand { font-size: 18px; gap: 4px; }
+  .shelf-bar { column-gap: 10px; }
+  .shelf-tab, .view-switch button { font-size: 14px; }
+  .shelf-brand svg, .read-button span { display: none; }
+  .feature-controls span { font-size: 12px; min-width: 29px; }
+  .shelf-search input::placeholder { font-size: 12px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .shelf-tab::after, .view-switch button::after { transition: transform 210ms var(--ease); }
+  .featured-art, .featured-copy, .character-results { animation: show-work 320ms var(--ease); }
+  .story-home :where(a, button, input, .read-button span, .story-row img, .story-row h3, .shelf-resume-arrow, .featured-art img) {
+    transition: transform 230ms var(--ease), background-color 170ms, color 170ms, filter 230ms;
+  }
+  .story-home button:active, .read-button:active { transform: scale(.965); }
+  .favorite-button[aria-pressed="true"] svg { animation: star-in 280ms var(--ease); }
+}
+@keyframes show-work { from { opacity: .45; translate: 0 7px; } }
+@keyframes star-in { 50% { scale: 1.24; rotate: -12deg; } }
+@media (hover: hover) and (pointer: fine) {
+  .shelf-tab:hover, .view-switch button:hover, .collection-heading a:hover, .browse-back:hover,
+  .featured-actions a + a:hover, .related-works a:hover, .library-link:hover, .favorite-button:hover { color: var(--ink); }
+  .shelf-tab:not([aria-current]):hover::after, .view-switch [aria-pressed="false"]:hover::after { transform: scaleX(.4); opacity: .42; }
+  .feature-controls button:hover, .character-picker button[aria-pressed="false"]:hover { background: var(--wash); color: var(--ink); }
+  .read-button:hover, .series-read-action:hover { background: #272f5d; text-decoration: none; }
+  .featured-art:hover img { filter: saturate(1.09) brightness(1.035); }
+  .shelf-resume-link:hover { background: #e7ebfa; }
+  .shelf-resume-link:hover strong { text-decoration: none; }
+  .story-row:hover img { filter: saturate(1.14); }
+  @media (prefers-reduced-motion: no-preference) {
+    .story-row:hover img { transform: scale(1.04); }
+    .read-button:hover span, .shelf-resume-link:hover .shelf-resume-arrow { transform: translateX(4px); }
+    .featured-art:hover { transform: translateY(-3px); }
+  }
+}

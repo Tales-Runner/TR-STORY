@@ -16,6 +16,7 @@ interface Options {
 export function useScrollRestore({ storyId, scrollRef, onReadSaved, onResumeFromPercent, onSaveError }: Options) {
   const [scrollProgress, setScrollProgress] = useState(0);
   const [restoreThrough, setRestoreThrough] = useState(-1);
+  const [pendingPanel, setPendingPanel] = useState<number | "loading" | null>(null);
   const restoring = useRef(true);
   const reachedEnd = useRef(false);
   const snapshot = useRef<{ progress: number; position?: ReadingPosition; completed?: boolean } | null>(null);
@@ -45,7 +46,16 @@ export function useScrollRestore({ storyId, scrollRef, onReadSaved, onResumeFrom
     const el = scrollRef.current;
     if (!el || restoring.current) return;
     const value = measureReadingProgress(el);
-    if (!value || (endOnly && !value.completed) || (value.completed && reachedEnd.current)) return;
+    if (!value) return;
+    // 빠르게 끝까지 넘기면 관찰 범위를 지나친 중간 이미지도 불러온다.
+    // 완독은 모든 이미지가 실제로 로드되고 끝이 보일 때만 기록한다.
+    if (value.pendingThrough >= 0) {
+      setRestoreThrough(value.pendingThrough);
+      setPendingPanel(value.failedPanel >= 0 ? value.failedPanel : "loading");
+    } else {
+      setPendingPanel(null);
+    }
+    if ((endOnly && !value.completed) || (value.completed && reachedEnd.current)) return;
     reachedEnd.current = value.completed;
     snapshot.current = value;
     setScrollProgress(value.progress);
@@ -60,7 +70,7 @@ export function useScrollRestore({ storyId, scrollRef, onReadSaved, onResumeFrom
     if (!el) return;
     // React가 캐시·지연 로드·재시도 결과를 DOM에 반영한 뒤 실제 높이로 재판정한다.
     const observer = new MutationObserver(() => measure(true));
-    observer.observe(el, { subtree: true, attributes: true, attributeFilter: ["data-loaded"] });
+    observer.observe(el, { subtree: true, attributes: true, attributeFilter: ["data-loaded", "data-ready"] });
     const resize = new ResizeObserver(() => measure(true));
     resize.observe(el);
     const lastPanel = Array.from(el.querySelectorAll<HTMLElement>("[data-panel]")).at(-1);
@@ -92,6 +102,7 @@ export function useScrollRestore({ storyId, scrollRef, onReadSaved, onResumeFrom
     // Reset the state belonging to the previous episode.
     setScrollProgress(0);
     setRestoreThrough(-1);
+    setPendingPanel(null);
     const finish = () => {
       restoring.current = false;
       observer?.disconnect();
@@ -165,5 +176,5 @@ export function useScrollRestore({ storyId, scrollRef, onReadSaved, onResumeFrom
     save();
   }, [scrollRef, save]);
 
-  return { scrollProgress, handleScroll, restoreThrough, resetPosition };
+  return { scrollProgress, handleScroll, restoreThrough, resetPosition, pendingPanel };
 }

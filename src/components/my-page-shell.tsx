@@ -1,432 +1,146 @@
 "use client";
 
-import { useReadingEntry } from "@/lib/use-reading-entry";
-
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { formatDate, parseHashTags } from "@/lib/format";
-import { STORY_CATEGORY_LABEL } from "@/lib/types";
+import { db } from "@/lib/db";
+import { getStorySeries, seriesLabel } from "@/lib/series";
+import { seriesPath } from "@/lib/series-pages";
+import { getReadingQueue, getReadTimeline, getTimedStories, mapStoriesById } from "@/lib/story-selectors";
+import { readListReturn, rememberList } from "@/lib/list-navigation";
 import type { StoryListItem } from "@/lib/types";
 import { useReadStatus } from "@/lib/use-read-status";
-import {
-  getContinueReading,
-  getReadTimeline,
-  getSeriesProgress,
-  getTimedStories,
-  mapStoriesById,
-} from "@/lib/story-selectors";
+import { useReadingEntry } from "@/lib/use-reading-entry";
 import { LibraryNav } from "./library-nav";
-import { readListReturn, rememberList } from "@/lib/list-navigation";
+import { ReadingLink } from "./discovery";
+import { StoryRow } from "./home-shell-parts";
 import { ReadingBackup } from "./reading-backup";
 
-function formatTimestamp(ms: number): string {
-  const d = new Date(ms);
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  const hh = String(d.getHours()).padStart(2, "0");
-  const mm = String(d.getMinutes()).padStart(2, "0");
-  return `${y}.${m}.${day} ${hh}:${mm}`;
-}
-
-function formatRelative(ms: number): string {
-  const diff = Date.now() - ms;
-  const min = Math.floor(diff / 60000);
-  if (min < 1) return "방금 전";
-  if (min < 60) return `${min}분 전`;
-  const hour = Math.floor(min / 60);
-  if (hour < 24) return `${hour}시간 전`;
-  const day = Math.floor(hour / 24);
-  if (day < 30) return `${day}일 전`;
-  const month = Math.floor(day / 30);
-  if (month < 12) return `${month}달 전`;
-  return `${Math.floor(month / 12)}년 전`;
-}
+const tabs = [
+  ["continue", "이어 읽기", "읽던 작품이 없어요", "읽다가 멈춘 곳이나 다 읽은 회차의 다음 편이 여기에 표시돼요."],
+  ["likes", "찜한 작품", "아직 찜한 작품이 없어요", "작품 화면에서 별을 누르면 시리즈 전체가 저장돼요."],
+  ["marks", "책갈피", "저장한 회차가 없어요", "회차 옆 책갈피를 눌러 다시 볼 장면을 모아 보세요."],
+  ["history", "읽은 기록", "끝까지 읽은 회차가 없어요", "다 읽은 회차는 날짜별로 모아 볼 수 있어요."],
+] as const;
+type Tab = typeof tabs[number][0];
 
 export function MyPageShell({ stories }: { stories: StoryListItem[] }) {
-  const entryRef = useReadingEntry<HTMLDivElement>("library", "records");
-  const { readIds, progress, lastReadAt, entries, ready, storageError, refresh } = useReadStatus();
+  const [tab, setTab] = useState<Tab>("continue");
+  const [legacyError, setLegacyError] = useState(false);
+  const { readIds, bookmarkIds, progress, lastReadAt, entries, ready, storageError, refresh, toggleBookmark, toggleFavorite } = useReadStatus();
+  const entryRef = useReadingEntry<HTMLDivElement>("library", "records-" + tab);
+
+  useEffect(() => {
+    function readTab() {
+      const selected = new URLSearchParams(window.location.search).get("tab");
+      setTab(tabs.find(([id]) => id === selected)?.[0] ?? "continue");
+    }
+    readTab();
+    window.addEventListener("popstate", readTab);
+    return () => window.removeEventListener("popstate", readTab);
+  }, []);
   useEffect(() => {
     if (!ready) return;
-    const saved = readListReturn();
+    const saved = readListReturn(true);
     if (!saved || saved.href !== window.location.pathname + window.location.search) return;
     const frame = requestAnimationFrame(() => window.scrollTo(0, saved.scrollY));
     return () => cancelAnimationFrame(frame);
   }, [ready]);
 
-  const storyById = useMemo(() => {
-    return mapStoriesById(stories);
-  }, [stories]);
+  const byId = useMemo(() => mapStoriesById(stories), [stories]);
+  const series = useMemo(() => getStorySeries(stories), [stories]);
+  const queue = useMemo(() => getReadingQueue(series, readIds, progress, lastReadAt), [series, readIds, progress, lastReadAt]);
+  const bookmarks = getTimedStories(entries, byId, "bookmarkedAt");
+  const legacy = getTimedStories(entries, byId, "favoritedAt");
+  const likes = getTimedStories(entries, byId, "seriesFavoritedAt").flatMap(({ story }) =>
+    series.filter((work) => work.representative.id === story.id));
+  const history = getReadTimeline(entries, byId);
+  const counts = { continue: queue.length, likes: likes.length, marks: bookmarks.length, history: history.length };
+  const progressRows = series.flatMap((work) => {
+    const count = work.episodes.filter(({ id }) => readIds.has(id)).length;
+    return count > 0 ? [{ work, count }] : [];
+  });
+  const active = tabs.find(([id]) => id === tab) ?? tabs[0];
 
-  // 책갈피 (bookmarkedAt 내림차순)
-  const bookmarks = useMemo(() => {
-    return getTimedStories(entries, storyById, "bookmarkedAt");
-  }, [entries, storyById]);
+  function row(story: StoryListItem) {
+    return <StoryRow story={story} read={readIds.has(story.id)} bookmark={bookmarkIds.has(story.id)}
+      progress={progress.get(story.id) ?? 0} seriesLabel={seriesLabel(story)} seriesRead={0} seriesTotal={0}
+      onToggleBookmark={() => void toggleBookmark(story.id)} />;
+  }
+  async function removeLegacy(id: number) {
+    const saved = await db.stories.toggleFavoriteAtomic(id);
+    setLegacyError(saved === null);
+    await refresh();
+  }
 
-  // 즐겨찾기 (favoritedAt 내림차순)
-  const favorites = useMemo(() => {
-    return getTimedStories(entries, storyById, "favoritedAt");
-  }, [entries, storyById]);
-
-  // Unfinished episodes ordered by the last reading time.
-  const continueReading = useMemo(() => {
-    return getContinueReading(stories, progress, lastReadAt, 8, readIds);
-  }, [stories, progress, lastReadAt, readIds]);
-
-  // 읽음 타임라인 (readAt 내림차순, 날짜별 그룹)
-  const readTimeline = useMemo(() => {
-    return getReadTimeline(entries, storyById);
-  }, [entries, storyById]);
-
-  // 시리즈별 진행률
-  const seriesProgress = useMemo(() => {
-    return getSeriesProgress(stories, readIds);
-  }, [stories, readIds]);
-
-  const totalRead = readTimeline.reduce((sum, group) => sum + group.items.length, 0);
-  const sections = [
-    { id: "section-bookmark", title: "책갈피", count: bookmarks.length },
-    { id: "section-continue", title: "이어 읽기", count: continueReading.length },
-    { id: "section-favorite", title: "즐겨찾기", count: favorites.length },
-    { id: "section-series", title: "시리즈 진행률", count: seriesProgress.length },
-    { id: "section-read", title: "읽음 기록", count: totalRead },
-  ].filter(({ count }) => count > 0);
-
-  return (
-    <main className="reading-library mx-auto w-full max-w-[900px] px-[18px] pb-12 pt-6"
-      onClickCapture={(event) => {
-        if ((event.target as Element).closest("a")?.getAttribute("href")?.includes("/stories/")) rememberList();
-      }}>
-      <LibraryNav current="records" />
+  return <div className="story-home">
+    <LibraryNav current="records"/>
+    <main className="reading-library" onClickCapture={(event) => {
+      const href = (event.target as Element).closest("a")?.getAttribute("href");
+      if (href?.includes("/stories/") || href?.includes("/series/")) rememberList();
+    }}>
+      <h1 className="section-title">내 서재</h1>
+      <div role="group" aria-label="서재 목록" className="view-switch library-switch">
+        {tabs.map(([id, title]) => <button type="button" key={id} aria-pressed={id === tab} onClick={() => {
+          if (tab === id) return;
+          window.history.pushState(null, "", window.location.pathname + (id === "continue" ? "" : "?tab=" + id));
+          setTab(id);
+        }}>{title}</button>)}
+      </div>
+      {storageError && <p role="alert">{storageError}</p>}
       <div ref={entryRef}>
-      <header className="mb-6 pb-[18px]">
-        <h1 className="mt-3 text-2xl font-bold text-[var(--color-text)]">
-          내 기록
-        </h1>
-      </header>
-
-      {storageError && <p role="alert" className="py-2 text-sm">{storageError}</p>}
-      {!ready ? (
-        <p role="status" className="py-12 text-sm text-[var(--color-text-soft)]">기록을 불러오는 중…</p>
-      ) : sections.length === 0 ? (
-        <section aria-labelledby="empty-library" className="library-empty">
-          <h2 id="empty-library" className="text-lg font-semibold">아직 읽은 회차가 없어요</h2>
-          <p className="mt-2 text-sm text-[var(--color-text-soft)]">작품을 읽다가 나와도 여기서 이어 볼 수 있어요.</p>
-          <Link href="/" className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-lg bg-[var(--color-brand-strong)] px-4 text-sm font-semibold text-white">
-            첫 작품 고르기 <span aria-hidden="true">→</span>
-          </Link>
-        </section>
-      ) : (
-        <>
-          {sections.length > 1 && (
-            <nav aria-label="내 기록 바로가기" className="mb-5 flex flex-wrap gap-x-5">
-              {sections.map(({ id, title }) => (
-                <a key={id} href={`#${id}`} className="inline-flex min-h-11 items-center text-sm text-[var(--color-text-soft)] underline-offset-4 hover:underline">
-                  {title}
-                </a>
-              ))}
-            </nav>
-          )}
-          {/* 책갈피 */}
-          <Section
-            id="section-bookmark"
-            title="책갈피"
-            count={bookmarks.length}
-            icon="bookmark"
-          >
-            <ul className="grid grid-cols-1 sm:grid-cols-2 sm:gap-x-6 gap-y-1">
-              {bookmarks.map(({ story, at }) => (
-                <li key={`bm-${story.id}`}>
-                  <SmallCard
-                    story={story}
-                    timestampLabel={formatRelative(at)}
-                  />
-                </li>
-              ))}
-            </ul>
-          </Section>
-
-          {/* 이어 읽기 */}
-          <Section
-            id="section-continue"
-            title="이어 읽기"
-            count={continueReading.length}
-            icon="bookopen"
-          >
-            <ul className="grid grid-cols-1 sm:grid-cols-2 sm:gap-x-6 gap-y-1">
-              {continueReading.map((s) => (
-                <li key={`con-${s.id}`}>
-                  <SmallCard
-                    story={s}
-                    timestampLabel={`${Math.round((progress.get(s.id) ?? 0) * 100)}% 진행`}
-                  />
-                </li>
-              ))}
-            </ul>
-          </Section>
-
-          {/* 즐겨찾기 */}
-          <Section
-            id="section-favorite"
-            title="즐겨찾기"
-            count={favorites.length}
-            icon="star"
-          >
-            <ul className="grid grid-cols-1 sm:grid-cols-2 sm:gap-x-6 gap-y-1">
-              {favorites.map(({ story, at }) => (
-                <li key={`fav-${story.id}`}>
-                  <SmallCard
-                    story={story}
-                    timestampLabel={formatRelative(at)}
-                  />
-                </li>
-              ))}
-            </ul>
-          </Section>
-
-          {/* 시리즈 진행률 */}
-          <Section
-            id="section-series"
-            title="시리즈 진행률"
-            count={seriesProgress.length}
-            icon="chart"
-          >
-            <ul className="flex flex-col">
-              {seriesProgress.map((s) => (
-                <li key={s.label} className="py-2.5">
-                  <div className="flex items-baseline justify-between gap-2 mb-1">
-                    <span className="text-[13px] font-semibold text-[var(--color-text)] truncate">
-                      {s.label}
-                    </span>
-                    <span className="text-[11px] text-[var(--color-text-muted)] tabular-nums shrink-0">
-                      {s.read}/{s.total}
-                    </span>
-                  </div>
-                  <div
-                    className="h-[3px] bg-[var(--color-surface-alt)] overflow-hidden"
-                    role="progressbar"
-                    aria-valuemin={0}
-                    aria-valuemax={s.total}
-                    aria-valuenow={s.read}
-                  >
-                    <div
-                      className="h-full bg-[var(--color-brand)]"
-                      style={{ width: `${s.percent}%` }}
-                    />
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </Section>
-
-          {/* 읽음 타임라인 */}
-          <Section
-            id="section-read"
-            title="읽음 기록"
-            count={totalRead}
-            icon="clock"
-          >
-            <ul className="flex flex-col gap-4">
-              {(() => {
-                const today = (() => {
-                  const d = new Date();
-                  return `${d.getFullYear()}.${String(d.getMonth() + 1).padStart(2, "0")}.${String(d.getDate()).padStart(2, "0")}`;
-                })();
-                return readTimeline.map(({ date, items }) => {
-                  const isToday = date === today;
-                  return (
-                    <li key={date}>
-                      <h3
-                        className={`mb-2 text-[13px] font-bold ${
-                          isToday
-                            ? "text-[var(--color-brand-strong)]"
-                            : "text-[var(--color-text-soft)]"
-                        }`}
-                      >
-                        {date}
-                        {isToday && (
-                          <span className="ml-1.5 inline-flex items-center rounded-full bg-[var(--color-brand-soft)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--color-brand-strong)]">
-                            오늘
-                          </span>
-                        )}
-                        <span className="ml-1.5 text-[11px] font-normal text-[var(--color-text-muted)]">
-                          {items.length}편
-                        </span>
-                      </h3>
-                      <ul className="flex flex-col gap-1.5">
-                        {items.map(({ story, at }) => (
-                          <li key={`tl-${story.id}-${at}`}>
-                            <SmallCard
-                              story={story}
-                              timestampLabel={formatTimestamp(at).slice(11)}
-                            />
-                          </li>
-                        ))}
-                      </ul>
-                    </li>
-                  );
-                });
-              })()}
-            </ul>
-          </Section>
-        </>
-      )}
-
+        {!ready ? <p role="status" className="py-10">읽기 기록을 불러오는 중…</p> : <>
+          {!counts[tab] && <section className="library-empty">
+            <h2>{active[2]}</h2><p>{active[3]}</p>
+            <Link href="/?page=stories">작품 둘러보기</Link>
+          </section>}
+          {tab === "continue" && <ul className="library-queue">
+            {queue.map((item) => <li key={item.work.id}>
+              <ReadingLink item={item}/>
+              <Link href={seriesPath(item.work.id)} prefetch={false} className="library-link"
+                aria-label={item.work.label + " 회차 목록"}>회차 목록 <span aria-hidden="true">›</span></Link>
+            </li>)}
+          </ul>}
+          {tab === "likes" && <ul>
+            {likes.map((work) => <li key={work.id} className="liked-work">
+              <Link href={seriesPath(work.id)} prefetch={false}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={work.representative.thumbnail} alt="" width={126} height={71} referrerPolicy="no-referrer" />
+                <div><strong>{work.label}</strong><small>전체 {work.episodes.length}편</small></div>
+              </Link>
+              <button type="button" aria-label={work.label + " 찜 해제"} onClick={() => void toggleFavorite(work.representative.id)}>찜 해제</button>
+            </li>)}
+          </ul>}
+          {tab === "marks" && <ul>{bookmarks.map(({ story }) => <li key={story.id}>{row(story)}</li>)}</ul>}
+          {tab === "history" && <>
+            {progressRows.length > 0 && <details className="progress-list">
+              <summary>작품별 읽은 편수</summary>
+              {progressRows.map(({ work, count }) =>
+                <Link key={work.id} prefetch={false} href={seriesPath(work.id)}>
+                  <strong>{work.label}</strong><span>{count}/{work.episodes.length}편 보기 ›</span>
+                </Link>)}
+            </details>}
+            {history.map(({ date, items }) => <section className="history-day" key={date}>
+              <h2>{date}</h2>
+              <ul>{items.map(({ story, at }) => <li key={story.id}>
+                <time dateTime={new Date(at).toISOString()}>{new Date(at).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" })}</time>
+                {row(story)}
+              </li>)}</ul>
+            </section>)}
+          </>}
+        </>}
+      </div>
+      {legacy.length > 0 && <details className="progress-list">
+        <summary>이전에 즐겨찾은 회차 {legacy.length}편</summary>
+        {legacyError && <p role="alert">즐겨찾기를 해제하지 못했어요.</p>}
+        {legacy.map(({ story }) => <div className="legacy-entry" key={story.id}>
+          <Link href={`/stories/${story.id}/`} prefetch={false}>{story.subject}</Link>
+          <button type="button" onClick={() => void removeLegacy(story.id)} aria-label={story.subject + " 즐겨찾기 해제"}>해제</button>
+        </div>)}
+      </details>}
       <ReadingBackup onImported={refresh} />
-
-      <footer className="mt-12 pt-6 text-center text-[11px] text-[var(--color-text-muted)]">
-        <Link href="/privacy/" className="underline">
-          개인정보 처리 안내
-        </Link>
-      </footer>
-      </div>
-
+      <p className="text-xs leading-relaxed text-[var(--color-text-soft)]">
+        기록은 이 브라우저에만 저장됩니다. <Link className="underline" href="/privacy/">개인정보 처리 안내</Link>
+      </p>
     </main>
-  );
-}
-
-function Section({
-  id,
-  title,
-  count,
-  icon,
-  children,
-}: {
-  id?: string;
-  title: string;
-  count: number;
-  icon: "bookmark" | "bookopen" | "star" | "chart" | "clock";
-  children: React.ReactNode;
-}) {
-  if (count === 0) return null;
-  return (
-    <section id={id} className="mb-8 scroll-mt-4">
-      <h2 className="mb-3 flex items-baseline gap-2 text-lg font-bold text-[var(--color-text)]">
-        <SectionIcon name={icon} />
-        {title}
-        <span className="text-xs font-normal tabular-nums text-[var(--color-text-soft)]">{count}</span>
-      </h2>
-      {children}
-    </section>
-  );
-}
-
-function SectionIcon({
-  name,
-}: {
-  name: "bookmark" | "bookopen" | "star" | "chart" | "clock";
-}) {
-  const stroke = "currentColor";
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" className="inline">
-      {name === "bookmark" && (
-        <path
-          d="M6 2h12a1 1 0 011 1v19l-7-4-7 4V3a1 1 0 011-1z"
-          stroke={stroke}
-          strokeWidth="1.8"
-          strokeLinejoin="round"
-        />
-      )}
-      {name === "bookopen" && (
-        <path
-          d="M2 6c4-1 6 0 10 2 4-2 6-3 10-2v13c-4-1-6 0-10 2-4-2-6-3-10-2V6zM12 8v13"
-          stroke={stroke}
-          strokeWidth="1.8"
-          strokeLinejoin="round"
-        />
-      )}
-      {name === "star" && (
-        <path
-          d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"
-          stroke={stroke}
-          strokeWidth="1.8"
-          strokeLinejoin="round"
-        />
-      )}
-      {name === "chart" && (
-        <path
-          d="M4 20V10M10 20V4M16 20v-7M22 20H2"
-          stroke={stroke}
-          strokeWidth="1.8"
-          strokeLinecap="round"
-        />
-      )}
-      {name === "clock" && (
-        <>
-          <circle cx="12" cy="12" r="9" stroke={stroke} strokeWidth="1.8" />
-          <path
-            d="M12 7v5l3 2"
-            stroke={stroke}
-            strokeWidth="1.8"
-            strokeLinecap="round"
-          />
-        </>
-      )}
-    </svg>
-  );
-}
-
-const CATEGORY_BG: Record<number, string> = {
-  1: "bg-[var(--color-brand)]",
-  2: "bg-rose-500",
-};
-
-function SmallCard({
-  story,
-  timestampLabel,
-}: {
-  story: StoryListItem;
-  timestampLabel: string;
-}) {
-  const label = STORY_CATEGORY_LABEL[story.category] ?? "기타";
-  const tags = parseHashTags(story.hashTagSubject).filter(
-    (t) => t !== "웹툰" && t !== "영상"
-  );
-  const fullHref = `/stories/${story.id}/`;
-  return (
-    <Link
-      prefetch={false}
-      href={fullHref}
-      className="flex gap-3 py-1.5 transition active:scale-[0.99]"
-    >
-      <div className="relative w-[88px] h-[60px] shrink-0 overflow-hidden rounded-md bg-[var(--color-surface-alt)]">
-        {story.thumbnail && (
-          /* eslint-disable-next-line @next/next/no-img-element */
-          <img
-            src={story.thumbnail}
-            alt=""
-            loading="lazy"
-            referrerPolicy="no-referrer"
-            onError={(e) => {
-              e.currentTarget.style.display = "none";
-            }}
-            className="w-full h-full object-cover"
-          />
-        )}
-        <span
-          className={`absolute top-1 left-1 rounded text-white text-[9px] font-bold px-1 py-0.5 ${
-            CATEGORY_BG[story.category] ?? "bg-slate-500"
-          }`}
-        >
-          {label}
-        </span>
-      </div>
-      <div className="flex-1 min-w-0 pt-0.5">
-        <div className="flex items-baseline justify-between gap-2 mb-0.5">
-          <p className="text-[10px] text-[var(--color-text-muted)] tabular-nums">
-            {formatDate(story.openDt)}
-          </p>
-          <p className="text-[10px] text-[var(--color-brand-strong)] shrink-0 font-semibold">
-            {timestampLabel}
-          </p>
-        </div>
-        <h3 className="text-[14px] font-bold leading-tight line-clamp-1 mb-0.5 text-[var(--color-text)]">
-          {story.subject}
-        </h3>
-        <p className="text-[11px] text-[var(--color-text-muted)] truncate">
-          {tags.join(", ") || " "}
-        </p>
-      </div>
-    </Link>
-  );
+  </div>;
 }

@@ -8,7 +8,7 @@ const OFFICIAL_OG_IMAGE =
 export const metadata: Metadata = {
   title: "개인정보 처리 안내",
   description:
-    "TR Story의 책갈피·즐겨찾기·읽음 기록·진행률은 사용자 브라우저에 저장됩니다. 기록 파일의 내보내기와 가져오기도 기기 안에서 처리됩니다.",
+    "TR Story의 책갈피·작품 찜·읽음 기록·진행률은 사용자 브라우저에 저장됩니다. 기록 파일의 내보내기와 가져오기도 기기 안에서 처리됩니다.",
   alternates: { canonical: "/privacy/" },
   openGraph: {
     title: "개인정보 처리 안내 — TR Story",
@@ -60,11 +60,11 @@ export default function PrivacyPage() {
           <span className="font-bold text-[var(--color-text)]">
             회원가입 · 광고가 없는
           </span>{" "}
-          정적 사이트입니다. 사용자의 책갈피 · 즐겨찾기 · 읽음 기록 ·
+          정적 사이트입니다. 사용자의 책갈피 · 작품 찜 · 읽음 기록 ·
           진행률은 모두
           본인의 브라우저 안에 저장되며 외부 서버로 전송되지 않습니다. 공개 운영 사이트에서는 방문 통계와 성능을 측정합니다. 호스팅·이미지 제공자는 파일 요청을 처리하기 위해 접속 정보를 받을 수 있습니다.
         </p>
-        <p className="rounded-lg bg-[var(--color-brand-soft)] p-3 text-sm leading-relaxed">2026-10-26부터 공개 운영 사이트에 Vercel Web Analytics와 Speed Insights를 적용합니다. 읽기 기록과 ‘내 기록’ 페이지는 측정 대상에서 제외합니다.</p>
+        <p className="rounded-lg bg-[var(--color-brand-soft)] p-3 text-sm leading-relaxed">2026-10-26부터 공개 운영 사이트에 Vercel Web Analytics와 Speed Insights를 적용합니다. 읽기 기록과 ‘내 서재’ 페이지는 측정 대상에서 제외합니다.</p>
       </section>
 
       <Section title="1. 사이트 성격">
@@ -87,7 +87,7 @@ export default function PrivacyPage() {
           IndexedDB <Code>tr-story</Code> DB).
         </Bullet>
         <Bullet>
-          <B>즐겨찾기</B> · 회차 ID 와 즐겨찾기 추가 시각.
+          <B>작품 찜</B> · 작품의 대표 회차 ID와 찜한 시각. 예전에 즐겨찾은 회차는 원래 회차 ID로 유지합니다.
         </Bullet>
         <Bullet>
           <B>읽음 기록</B> · 다 읽은 웹툰이나 시청 완료로 표시한 영상의 ID와 기록 시각.
@@ -104,13 +104,13 @@ export default function PrivacyPage() {
           위 데이터는 사용자가 브라우저 설정에서 사이트 데이터를 삭제하면
           영구히 사라집니다. 운영자는 이를 다시 복구할 수 없습니다.
         </P>
-        <P>‘내 기록’에서 기록을 파일로 내보내거나 가져올 수 있습니다. 파일 처리와 기록 합치기는 브라우저 안에서 이루어지며, 선택한 파일을 서버에 업로드하지 않습니다.</P>
+        <P>‘내 서재’에서 기록을 파일로 내보내거나 가져올 수 있습니다. 파일 처리와 기록 합치기는 브라우저 안에서 이루어지며, 선택한 파일을 서버에 업로드하지 않습니다.</P>
       </Section>
 
       <Section title="3. 방문 통계와 성능 측정">
         <P>Vercel에 배포한 공개 운영 사이트에서 Web Analytics로 페이지별 방문 수·유입 경로·기기와 브라우저 유형·대략적인 접속 지역을 집계하고, Speed Insights로 로딩·반응 속도 등 성능을 측정합니다. 측정 데이터는 Vercel로 전송됩니다.</P>
         <P>통계용 쿠키를 사용하지 않습니다. Vercel Web Analytics는 요청 정보에서 만든 하루 단위 식별값으로 방문자를 집계하며, 운영자에게는 집계된 통계가 제공됩니다.</P>
-        <P>전송 전에 페이지 주소의 검색어·필터 등 쿼리 문자열과 해시를 제거하고, ‘내 기록’ 페이지는 방문·성능 측정에서 제외합니다. 책갈피·즐겨찾기·읽던 위치·기록 파일 내용을 읽거나 전송하는 분석 기능은 없습니다. 회차 페이지의 방문 수는 통계에 포함됩니다.</P>
+        <P>전송 전에 페이지 주소의 검색어·필터 등 쿼리 문자열과 해시를 제거하고, ‘내 서재’ 페이지는 방문·성능 측정에서 제외합니다. 책갈피·작품 찜·읽던 위치·기록 파일 내용을 읽거나 전송하는 분석 기능은 없습니다. 회차 페이지의 방문 수는 통계에 포함됩니다.</P>
         <P>기존 GitHub Pages 주소, 미리보기 배포 및 로컬 개발에서는 분석 기능을 실행하지 않습니다. 무료 수집 한도에 도달하면 통계 수집이 일시 중단될 수 있습니다.</P>
         <P>상세 처리 방식: <A href="https://vercel.com/docs/analytics/privacy-policy">Web Analytics 개인정보 안내</A>, <A href="https://vercel.com/docs/speed-insights/privacy-policy">Speed Insights 개인정보 안내</A>.</P>
       </Section>
@@ -130,7 +130,7 @@ export default function PrivacyPage() {
           제3자 도메인에 보내는 일반 fetch 요청은 별도)
         </Bullet>
         <Bullet>
-          <B>읽기 행동 전송</B> — 읽던 위치·책갈피·즐겨찾기를 서버로 보내는 기능은 없습니다. 호스팅 제공자의 일반 접속 로그와는 별개입니다.
+          <B>읽기 행동 전송</B> — 읽던 위치·책갈피·작품 찜을 서버로 보내는 기능은 없습니다. 호스팅 제공자의 일반 접속 로그와는 별개입니다.
         </Bullet>
       </Section>
 
@@ -163,9 +163,9 @@ export default function PrivacyPage() {
           현재 접속한 사이트 주소의 항목 삭제. IndexedDB · localStorage 가 함께
           비워집니다.
         </Bullet>
-        <Bullet><B>기록 옮기기</B>: ‘내 기록’에서 기록 파일을 내보낸 뒤 새 주소나 다른 기기의 ‘내 기록’에서 가져오세요. 기존 기록을 유지하며 합칩니다. 파일을 다른 사람에게 공유하면 읽기 기록이 전달될 수 있습니다.</Bullet>
+        <Bullet><B>기록 옮기기</B>: ‘내 서재’에서 기록 파일을 내보낸 뒤 새 주소나 다른 기기의 ‘내 서재’에서 가져오세요. 기존 기록을 유지하며 합칩니다. 파일을 다른 사람에게 공유하면 읽기 기록이 전달될 수 있습니다.</Bullet>
         <Bullet>
-          <B>책갈피/즐겨찾기 개별 해제</B>: 카드 또는 뷰어의 🔖 · ★ 버튼을 다시
+          <B>책갈피/작품 찜 개별 해제</B>: 작품 상세 화면이나 뷰어에서 해당 버튼을 다시
           눌러 해제 가능.
         </Bullet>
       </Section>

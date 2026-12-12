@@ -1,25 +1,11 @@
 .story-paper { overflow-x: clip; min-height: 100dvh; background: #fff; }
 .story-home { max-width: 1152px; margin-inline: auto; }
 .shelf-header { padding-inline: 18px; }
-.shelf-bar { display: flex; align-items: center; gap: 14px; min-height: 62px; }
-.shelf-brand { flex-shrink: 0; font-size: clamp(20px, 2vw, 26px); font-weight: 700; letter-spacing: -.045em; }
-.shelf-search { max-width: 320px; margin-left: auto; }
-.shelf-search input { height: 40px; border-radius: 8px; }
-.shelf-search input::-webkit-search-cancel-button { appearance: none; }
-.shelf-tools { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.shelf-tab, .shelf-filter { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; white-space: nowrap; color: var(--color-text-soft); }
-.shelf-tab { padding-inline: 10px; font-size: 16px; letter-spacing: -.03em; border-radius: 5px; }
-.shelf-tab[aria-current], .shelf-filter[aria-expanded="true"], .shelf-status [aria-pressed="true"] {
-  background: var(--color-brand-soft); color: var(--color-brand-strong); font-weight: 700;
-}
 .shelf-gallery-tools { margin-left: auto; display: flex; align-items: center; gap: 4px; color: var(--color-text-soft); font-size: 14px; }
 .shelf-filter { gap: 5px; padding-inline: 8px; border-radius: 5px; }
-.shelf-gallery-sort { position: relative; }
-.shelf-gallery-sort select { appearance: none; min-height: 44px; padding: 0 21px 0 6px; cursor: pointer; border-radius: 5px; }
-.shelf-gallery-sort svg { position: absolute; inset: 0 4px 0 auto; margin-block: auto; pointer-events: none; }
 .shelf-filter-fields {
   display: grid; align-items: center; gap: 8px; grid-template-columns: 145px minmax(0, 285px) auto;
-  padding-top: 12px; color: var(--color-text-soft); font-size: 14px;
+  padding-block: 0 18px; color: var(--color-text-soft); font-size: 14px;
 }
 .shelf-select, .shelf-status button { min-height: 42px; cursor: pointer; background: var(--color-surface-alt); border-radius: 5px; }
 .shelf-select { width: 100%; appearance: none; padding-inline: 12px 26px; text-overflow: ellipsis; }
@@ -34,7 +20,7 @@
 .shelf-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 14px; }
 .shelf-card { display: block; border-radius: 5px; }
 .shelf-cover {
-  aspect-ratio: 16/9; overflow: hidden; border-radius: 6px; background: var(--color-surface-alt);
+  aspect-ratio: 560/316; overflow: hidden; border-radius: 6px; background: var(--color-surface-alt);
   transform: translateY(var(--cover-offset, 0)); box-shadow: var(--cover-shadow, none);
   transition: transform 220ms cubic-bezier(.22,.8,.3,1), box-shadow 220ms ease;
 }
@@ -58,8 +44,7 @@
 .shelf-shortcut span:nth-last-child(2) { flex: 1 1 90px; }
 .shelf-matches summary { font-size: 13px; padding-top: 10px; }
 .shelf-resume { margin-bottom: 24px; }
-.shelf-resume h2 { font-size: 16px; font-weight: 700; margin-bottom: 5px; }
-.shelf-resume ul {
+.shelf-resume {
   display: flex; gap: 10px; overflow-x: auto; scrollbar-width: thin;
   scroll-snap-type: x proximity; padding: 4px; margin-inline: -4px;
 }
@@ -67,9 +52,9 @@
 .shelf-resume li:only-child { flex-basis: min(100%, 340px); }
 .shelf-resume-link {
   min-height: 68px; display: flex; align-items: center; gap: 12px; padding: 8px 12px 8px 8px;
-  border-radius: 5px; color: var(--color-brand-strong); background: var(--color-brand-soft);
+  border-radius: 7px; color: var(--color-brand-strong); background: #f2f4fc;
 }
-.shelf-resume-link img, .ending-preview img { flex: none; object-fit: cover; border-radius: 3px; }
+.shelf-resume-link img, .ending-preview img { flex: none; object-fit: contain; border-radius: 3px; }
 .shelf-resume-detail { display: grid; flex: 1; gap: 4px; min-width: 0; }
 .shelf-resume-detail strong { font-size: 14px; font-weight: 700; }
 .shelf-resume-detail strong, .shelf-resume-caption span:first-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -92,7 +77,7 @@
 .archive-credit { width: 100%; }
 .series-heading { display: grid; align-items: center; gap: 16px 28px; margin-block: 8px 28px; }
 .series-heading h1, .reading-library h1 { color: var(--color-text); font-size: clamp(28px,3.5vw,44px); font-weight: 700; line-height: 1.2; letter-spacing: -.045em; }
-.series-art { width: 100%; aspect-ratio: 16/9; object-fit: contain; border-radius: 5px; background: var(--color-surface-alt); }
+.series-art { width: 100%; aspect-ratio: 560/316; object-fit: contain; border-radius: 5px; background: var(--color-surface-alt); }
 .series-info { min-width: 0; }
 .series-read-count { margin-top: 5px; font-size: 13px; color: var(--color-text-soft); }
 .series-actions { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
@@ -128,7 +113,7 @@
 }
 @media (min-width: 900px) {
   .shelf-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .shelf-bar { min-height: 78px; }
+  .shelf-bar { min-height: 82px; }
 }
 @media (max-width: 739px) {
   .shelf-filter-fields { grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr); font-size: 13px; }
@@ -136,8 +121,7 @@
   .shelf-status button { flex: 1; padding-inline: 6px; }
 }
 @media (max-width: 639px) {
-  .shelf-grid[data-recent] > li:first-child, .shelf-grid > li:only-child { grid-column: 1 / -1; }
-  .shelf-grid[data-recent] > li:first-child h3 { font-size: 19px; }
+  .shelf-grid > li:only-child { grid-column: 1 / -1; }
   .shelf-tab { padding-inline: 7px; font-size: 15px; }
   .shelf-gallery-tools, .shelf-tools { gap: 2px; }
   .shelf-gallery-tools, .shelf-shortcut { font-size: 13px; }
@@ -148,7 +132,6 @@
   .shelf-tab { font-size: 14px; padding-inline: 5px; }
   .shelf-filter svg { display: none; }
   .shelf-bar { gap: 8px; }
-  .shelf-search input { font-size: 12px; }
   .shelf-filter-fields { grid-template-columns: minmax(0, 1fr); }
 }
 @media (hover: hover) and (pointer: fine) {
@@ -161,9 +144,9 @@
     display: inline-block; opacity: var(--arrow-opacity, 0); transform: translateX(var(--arrow-offset, -9px));
     transition: opacity 170ms ease, transform 220ms cubic-bezier(.22,.8,.3,1);
   }
-  .shelf-gallery-tools button:hover, .shelf-gallery-sort select:hover, .shelf-status button:hover,
+  .shelf-gallery-tools button:hover, .shelf-gallery-tools select:hover, .shelf-status button:hover,
   .shelf-select:hover { background: var(--color-brand-soft); }
-  .shelf-tools a:hover, .shelf-primary:hover, .shelf-resume-link:hover strong, .shelf-shortcut:hover,
+  .shelf-primary:hover, .shelf-resume-link:hover strong, .shelf-shortcut:hover,
   .series-restart:hover, .ending-next:hover { text-decoration: underline; text-underline-offset: 3px; }
 }
 @media (prefers-reduced-motion: reduce) {

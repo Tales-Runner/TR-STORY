@@ -2,7 +2,7 @@ import type { StoryEntry } from "./db";
 
 export const MAX_BACKUP_BYTES = 1024 * 1024;
 const MAX_ENTRIES = 10000;
-const timestamps = ["readAt", "lastReadAt", "favoritedAt", "bookmarkedAt"] as const;
+const timestamps = ["readAt", "lastReadAt", "favoritedAt", "bookmarkedAt", "seriesFavoritedAt"] as const;
 
 export interface ReadingBackup {
   app: "tr-story";

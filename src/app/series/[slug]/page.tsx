@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { fetchStoryList } from "@/lib/api";
 import { getSeriesPages, seriesDescription, seriesPath } from "@/lib/series-pages";
 import { SITE_NAME, siteUrl } from "@/lib/constants";
+import { getRelatedWorks, seriesInfo } from "@/lib/discovery";
 import { SeriesShell } from "@/components/series-shell";
 import { JsonLd } from "@/components/json-ld";
 
@@ -35,6 +36,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
 
 export default async function SeriesPage({ params }: { params: Promise<{ slug: string }> }) {
   const { id, label, episodes, representative } = await getSeries((await params).slug);
+  const works = getSeriesPages(await fetchStoryList());
   return <>
     <JsonLd data={{ "@context": "https://schema.org", "@type": "BreadcrumbList",
       itemListElement: [
@@ -47,6 +49,7 @@ export default async function SeriesPage({ params }: { params: Promise<{ slug: s
       mainEntity: { "@type": "ItemList", numberOfItems: episodes.length,
         itemListElement: episodes.map((story, index) => ({ "@type": "ListItem", position: index + 1,
           name: story.subject, url: siteUrl(`/stories/${story.id}/`) })) } }} />
-    <SeriesShell label={label} cover={representative.thumbnail} stories={episodes} />
+    <SeriesShell label={label} cover={representative.thumbnail} stories={episodes} favoriteId={representative.id}
+      info={seriesInfo({ id, label, episodes, representative })} related={getRelatedWorks(works, id)} />
   </>;
 }

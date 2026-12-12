@@ -68,13 +68,13 @@ export function ViewerTopBar({
       <div className="shrink-0 flex items-center gap-1">
         <button
           onClick={onToggleFavorite}
-          aria-label={isFavorite ? "즐겨찾기 해제" : "즐겨찾기"}
+          aria-label={isFavorite ? "작품 찜 해제" : "작품 찜"}
           aria-pressed={isFavorite}
-          title={isFavorite ? "즐겨찾기 해제" : "즐겨찾기"}
+          title={isFavorite ? "작품 찜 해제" : "작품 찜"}
           className={`rounded-lg p-2 min-h-[44px] min-w-[44px] flex items-center justify-center transition-colors ${
             isFavorite
-              ? "text-amber-400 bg-amber-400/15"
-              : "text-white/55 hover:bg-white/10"
+              ? "text-[#c8d1ff] bg-white/10"
+              : "text-white/80 hover:bg-white/10"
           }`}
         >
           <svg
@@ -98,8 +98,8 @@ export function ViewerTopBar({
           title={isBookmarked ? "책갈피 해제" : "책갈피로 표시"}
           className={`rounded-lg p-2 min-h-[44px] min-w-[44px] flex items-center justify-center transition-colors ${
             isBookmarked
-              ? "text-[var(--color-brand)] bg-[var(--color-brand)]/15"
-              : "text-white/55 hover:bg-white/10"
+              ? "text-[#c8d1ff] bg-white/10"
+              : "text-white/80 hover:bg-white/10"
           }`}
         >
           <svg
@@ -181,12 +181,14 @@ export function ViewerEndCta({
   storyId,
   next,
   isRead,
+  pendingPanel,
   seriesHref,
   seriesName,
 }: {
   storyId: number;
   next: StoryListItem | null;
   isRead: boolean;
+  pendingPanel: number | "loading" | null;
   seriesHref: string;
   seriesName: string;
 }) {
@@ -195,6 +197,19 @@ export function ViewerEndCta({
       className="viewer-ending"
       onClick={(e) => e.stopPropagation()}
     >
+      {pendingPanel === "loading" && (
+        <p role="status" className="mb-3 text-sm text-white/80">남은 이미지를 불러오는 중이에요</p>
+      )}
+      {typeof pendingPanel === "number" && (
+        <button type="button" className="mb-3 min-h-11 text-sm text-white underline underline-offset-4"
+          onClick={(event) => {
+            const panel = event.currentTarget.closest('[role="dialog"]')?.querySelector(`[data-panel="${pendingPanel}"]`);
+            panel?.scrollIntoView({ block: "center" });
+            panel?.querySelector("button")?.focus({ preventScroll: true });
+          }}>
+          불러오지 못한 {pendingPanel + 1}번째 이미지로 이동
+        </button>
+      )}
       {next ? (
         <Link href={`/stories/${next.id}/`} prefetch={false} className="ending-next ending-preview">
           {next.thumbnail && (

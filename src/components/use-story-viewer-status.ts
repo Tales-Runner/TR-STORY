@@ -5,9 +5,11 @@ import { db } from "@/lib/db";
 
 export function useStoryViewerStatus({
   storyId,
+  favoriteId,
   showToast,
 }: {
   storyId: number;
+  favoriteId: number;
   showToast: (message: string) => void;
 }) {
   const [isRead, setIsRead] = useState(false);
@@ -25,7 +27,7 @@ export function useStoryViewerStatus({
       setReadIds(new Set(entries.filter((e) => e.readAt > 0).map((e) => e.id)));
       const cur = entries.find((e) => e.id === storyId);
       setIsRead(!!(cur && cur.readAt > 0));
-      setIsFavorite(!!(cur && (cur.favoritedAt ?? 0) > 0));
+      setIsFavorite(entries.some((e) => e.id === favoriteId && (e.seriesFavoritedAt ?? 0) > 0));
       setIsBookmarked(!!(cur && (cur.bookmarkedAt ?? 0) > 0));
     }).catch(() => {
       if (!cancelled) showToast("기록을 불러올 수 없어요. 브라우저의 저장소 설정을 확인해 주세요");
@@ -33,7 +35,7 @@ export function useStoryViewerStatus({
     return () => {
       cancelled = true;
     };
-  }, [storyId, showToast]);
+  }, [storyId, favoriteId, showToast]);
 
   const onReadSaved = useCallback(() => {
     setIsRead(true);
@@ -51,14 +53,14 @@ export function useStoryViewerStatus({
     if (favPendingRef.current) return;
     favPendingRef.current = true;
     try {
-      const next = await db.stories.toggleFavoriteAtomic(storyId);
-      if (next === null) { showToast("즐겨찾기를 저장하지 못했어요"); return; }
+      const next = await db.stories.toggleSeriesFavoriteAtomic(favoriteId);
+      if (next === null) { showToast("작품 찜을 저장하지 못했어요"); return; }
       setIsFavorite(next);
-      showToast(next ? "즐겨찾기 추가" : "즐겨찾기 해제");
+      showToast(next ? "내 서재에 작품을 찜했어요" : "작품 찜 해제");
     } finally {
       favPendingRef.current = false;
     }
-  }, [storyId, showToast]);
+  }, [favoriteId, showToast]);
 
   const toggleBookmark = useCallback(async () => {
     if (bookmarkPendingRef.current) return;

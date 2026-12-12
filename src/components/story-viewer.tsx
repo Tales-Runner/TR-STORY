@@ -73,7 +73,11 @@ export function StoryViewer({
     onReadSaved,
     toggleFavorite,
     toggleBookmark,
-  } = useStoryViewerStatus({ storyId: story.id, showToast });
+  } = useStoryViewerStatus({
+    storyId: story.id,
+    favoriteId: seriesForStory(story).representativeId ?? Math.min(story.id, ...siblings.map((s) => s.id)),
+    showToast,
+  });
 
   useBodyScrollLock(true);
   // Disable the outer focus trap while a nested dialog is open — otherwise
@@ -134,7 +138,7 @@ export function StoryViewer({
     setResumeHoldOpen,
   } = useResumePrompt({ storyId: story.id });
 
-  const { scrollProgress, handleScroll: restoreHandleScroll, restoreThrough, resetPosition } =
+  const { scrollProgress, handleScroll: restoreHandleScroll, restoreThrough, resetPosition, pendingPanel } =
     useScrollRestore({
       storyId: story.id,
       scrollRef,
@@ -290,6 +294,7 @@ export function StoryViewer({
               storyId={story.id}
               next={next}
               isRead={isRead}
+              pendingPanel={pendingPanel}
               seriesHref={seriesPath(seriesId)}
               seriesName={label}
             />

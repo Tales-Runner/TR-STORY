@@ -38,13 +38,20 @@ function rankYearLabel(label: string): [number, string] {
   return [1, label];
 }
 
+// 예전 데이터는 공개 연도 자리에 작품 분류를 담고 있다.
+function publicationYear(story: StoryListItem) {
+  return story.openYear === "캐릭터 스토리" && /^\d{8}$/.test(story.openDt)
+    ? story.openDt.slice(0, 4) + "년" : story.openYear;
+}
+
 export function groupByYear(stories: StoryListItem[], sort: SortOrder = "desc"): YearGroup[] {
   const direction = sort === "asc" ? 1 : -1;
   const map = new Map<string, StoryListItem[]>();
   for (const s of stories) {
-    const arr = map.get(s.openYear) ?? [];
+    const year = publicationYear(s);
+    const arr = map.get(year) ?? [];
     arr.push(s);
-    map.set(s.openYear, arr);
+    map.set(year, arr);
   }
   return [...map.entries()]
     .map(([label, items]) => ({
@@ -120,6 +127,13 @@ function canContinue(
     && fraction > PROGRESS.NOISE_FLOOR && fraction < PROGRESS.CONTINUE_MAX;
 }
 
+// 화수 앞 구분 기호와 띄어쓰기는 무시하되 1화와 11화는 구분한다.
+export function splitEpisodeQuery(query: string) {
+  const key = normalizeStoryText(query).replace(/^#/, "");
+  const match = key.match(/^(.*?)(\d+)화$/);
+  return match ? { title: match[1], number: Number(match[2]) } : null;
+}
+
 export function filterStories({
   stories,
   yearFilter,
@@ -147,7 +161,7 @@ export function filterStories({
 }): StoryListItem[] {
   let list = stories;
   if (yearFilter !== "all") {
-    list = list.filter((s) => s.openYear === yearFilter);
+    list = list.filter((s) => publicationYear(s) === yearFilter || s.openYear === yearFilter);
   }
   if (seriesFilter !== "all") {
     list = list.filter((s) => seriesLabel(s) === seriesFilter);
@@ -155,11 +169,16 @@ export function filterStories({
   if (query.trim()) {
     const key = normalizeStoryText(query).replace(/^#/, "");
     if (!key) return [];
-    list = list.filter((s) =>
-      normalizeStoryText(s.subject).includes(key) ||
-      normalizeStoryText(seriesLabel(s) ?? "").includes(key) ||
-      parseHashTags(s.hashTagSubject).some((tag) => normalizeStoryText(tag).includes(key))
-    );
+    const episode = splitEpisodeQuery(key);
+    const title = episode?.title ?? key;
+    list = list.filter((s) => {
+      const subject = normalizeStoryText(s.subject);
+      if (episode && Number(subject.match(/(\d+)화/)?.[1]) !== episode.number) return false;
+      if (title === "r") return parseHashTags(s.hashTagSubject).includes("R");
+      return subject.includes(title) ||
+        normalizeStoryText(seriesLabel(s) ?? "").includes(title) ||
+        parseHashTags(s.hashTagSubject).some((tag) => normalizeStoryText(tag).includes(title));
+    });
   }
   if (unreadOnly && ready) {
     list = list.filter((s) => !readIds.has(s.id));
@@ -211,6 +230,24 @@ export function getSeriesReadingAction(
   return resume ? { kind: "resume", story: resume } : { kind: "first", story: first };
 }
 
+export function getReadingQueue(
+  series: StorySeries[],
+  readIds: Set<number>,
+  progress: Map<number, number>,
+  lastReadAt: Map<number, number>
+) {
+  return series.flatMap((work) => {
+    const action = getSeriesReadingAction(work.episodes, readIds, progress, lastReadAt);
+    if (!action || action.kind === "first") return [];
+    const read = work.episodes.filter((episode) => readIds.has(episode.id));
+    const at = action.kind === "resume" ? lastReadAt.get(action.story.id) ?? 0
+      : Math.max(0, ...read.map((entry) => lastReadAt.get(entry.id) ?? 0));
+    return [{ work, ...action, at, readCount: read.length, fraction: progress.get(action.story.id) ?? 0 }];
+  }).sort((a, b) => b.at - a.at);
+}
+
+export type ReadingItem = ReturnType<typeof getReadingQueue>[number];
+
 function isSentinelSeries(label: string): boolean {
   return label === "캐릭터 스토리" || label === "기타";
 }
@@ -242,7 +279,7 @@ export function getSeriesCards({
     const bSent = isSentinelSeries(b.label);
     if (aSent !== bSent) return aSent ? 1 : -1;
     return sort === "asc"
-      ? a.latestDt.localeCompare(b.latestDt)
+      ? compareEpisodes(a.matches[0], b.matches[0])
       : b.latestDt.localeCompare(a.latestDt);
   });
   return result;
@@ -266,7 +303,7 @@ export function groupVisibleStories(
 export function getTimedStories(
   entries: StoryEntry[],
   storyById: Map<number, StoryListItem>,
-  field: "bookmarkedAt" | "favoritedAt"
+  field: "bookmarkedAt" | "favoritedAt" | "seriesFavoritedAt"
 ): TimedStory[] {
   return entries
     .filter((e) => (e[field] ?? 0) > 0)

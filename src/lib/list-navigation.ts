@@ -1,4 +1,6 @@
 export interface HomeFilters {
+  page?: "stories" | "characters";
+  character?: string;
   q: string;
   year: string;
   series: string;
@@ -12,6 +14,9 @@ export function parseHomeFilters(search: string): HomeFilters {
   const series = params.get("series") || "all";
   const status = params.get("status");
   return {
+    ...(params.get("page") === "characters"
+      ? { page: "characters" as const, character: params.get("character") || "라라" }
+      : params.get("page") === "stories" ? { page: "stories" as const } : {}),
     q: params.get("q") ?? "",
     year: params.get("year") || "all",
     series,
@@ -23,6 +28,8 @@ export function parseHomeFilters(search: string): HomeFilters {
 
 export function homeQuery(filters: HomeFilters): string {
   const params = new URLSearchParams();
+  if (filters.page) params.set("page", filters.page);
+  if (filters.page === "characters" && filters.character) params.set("character", filters.character);
   if (filters.q) params.set("q", filters.q);
   if (filters.year !== "all") params.set("year", filters.year);
   if (filters.series !== "all") params.set("series", filters.series);
@@ -48,11 +55,14 @@ export function localListPath(href: string, basePath: string): string | null {
   return `${url.pathname.slice(basePath.length)}${url.search}`;
 }
 
-export function readListReturn(): ListReturn | null {
+// 회차를 열어도 그 이전 작품 탐색 위치는 유지한다.
+const BROWSE_KEY = "tr-story-browse-return";
+
+export function readListReturn(browse = false): ListReturn | null {
   try {
     const navigation = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
     if (!listOpenedHere && navigation?.type === "navigate") return null;
-    const value = JSON.parse(sessionStorage.getItem(RETURN_KEY) ?? "null");
+    const value = JSON.parse(sessionStorage.getItem(browse ? BROWSE_KEY : RETURN_KEY) ?? "null");
     if (!value || typeof value.href !== "string" ||
       !localListPath(value.href, process.env.NEXT_PUBLIC_BASE_PATH ?? "") ||
       !Number.isFinite(value.scrollY) || !Number.isFinite(value.visibleCount)) return null;
@@ -63,10 +73,15 @@ export function readListReturn(): ListReturn | null {
 export function rememberList(visibleCount = 12) {
   try {
     listOpenedHere = true;
-    sessionStorage.setItem(RETURN_KEY, JSON.stringify({
+    const saved = JSON.stringify({
       href: window.location.pathname + window.location.search,
       scrollY: window.scrollY,
       visibleCount,
-    }));
+    });
+    sessionStorage.setItem(RETURN_KEY, saved);
+    const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
+    if (window.location.pathname === base + "/" || window.location.pathname === base + "/me/") {
+      sessionStorage.setItem(BROWSE_KEY, saved);
+    }
   } catch { /* Reading remains available when storage is disabled. */ }
 }

@@ -8,14 +8,31 @@ import type { StoryListItem } from "@/lib/types";
 import { useReadStatus } from "@/lib/use-read-status";
 import { episodeTitleInSeries } from "@/lib/series";
 import { getSeriesReadingAction, type SortOrder } from "@/lib/story-selectors";
-import { readListReturn, rememberList } from "@/lib/list-navigation";
+import { seriesPath } from "@/lib/series-pages";
+import type { getRelatedWorks, seriesInfo } from "@/lib/discovery";
+import { localListPath, parseHomeFilters, readListReturn, rememberList } from "@/lib/list-navigation";
 import { StoryRow } from "./home-shell-parts";
 import { LibraryNav } from "./library-nav";
 
 type HistoryNavigationEvent = Event & { navigationType: string; destination: { url: string } };
 
-export function SeriesShell({ label, cover, stories }: { label: string; cover: string; stories: StoryListItem[] }) {
+function browseSource() {
+  const saved = readListReturn(true);
+  const path = saved && localListPath(saved.href, process.env.NEXT_PUBLIC_BASE_PATH ?? "");
+  if (!path) return { path: "/?page=stories", title: "전체 스토리" };
+  const filters = parseHomeFilters(path.slice(path.indexOf("?")));
+  const title = path.startsWith("/me/") ? "내 서재" : filters.q ? `‘${filters.q}’ 검색 결과`
+    : filters.page === "characters" ? filters.character + " 이야기" : path === "/" ? "홈" : "스토리 목록";
+  return { path, title };
+}
+
+export function SeriesShell({ label, cover, stories, favoriteId, info, related }: {
+  label: string; cover: string; stories: StoryListItem[]; favoriteId: number;
+  info: ReturnType<typeof seriesInfo>; related: ReturnType<typeof getRelatedWorks>;
+}) {
   const { readIds, bookmarkIds, favoriteIds, progress, lastReadAt, ready, storageError, toggleBookmark, toggleFavorite } = useReadStatus();
+  const source = ready ? browseSource() : null;
+  const favorite = favoriteIds.has(favoriteId);
   const coverRef = useRef<HTMLImageElement>(null);
   const entryRef = useReadingEntry<HTMLDivElement>("series", label);
   const [sort, setSort] = useState<SortOrder>("asc");
@@ -61,16 +78,32 @@ export function SeriesShell({ label, cover, stories }: { label: string; cover: s
     return () => cancelAnimationFrame(frame);
   }, [ready]);
 
-  return <main className="mx-auto max-w-[900px] px-[18px] pb-12 pt-3 sm:pt-6" onClickCapture={(event) => {
+  return <div className="story-home">
+    <LibraryNav current="stories" />
+    <main className="series-page" onClickCapture={(event) => {
     if ((event.target as Element).closest("a")?.getAttribute("href")?.includes("/stories/")) rememberList(stories.length);
   }}>
-    <LibraryNav current="series" onSeriesReturn={() => rememberReadingCover(coverRef.current, "/")} />
+    <Link className="browse-back" href={source?.path ?? "/?page=stories"} prefetch={false}
+      onNavigate={() => rememberReadingCover(coverRef.current, "/")}>
+      <span aria-hidden="true">←</span> <span>{source?.title ?? "전체 스토리"}</span>
+    </Link>
     <div ref={entryRef}>
       <header className="series-heading">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img ref={coverRef} className="series-art" src={cover} alt="" width={560} height={316} referrerPolicy="no-referrer" />
         <div className="series-info">
-          <h1>{label}</h1>
+          <p className="work-info"><span>{info.years}</span><span>{info.format}</span></p>
+          <div className="work-title">
+            <h1>{label}</h1>
+            <button type="button" className="favorite-button" disabled={!ready} aria-pressed={favorite}
+              aria-label={favorite ? "작품 찜 해제" : "작품 찜"} onClick={() => void toggleFavorite(favoriteId)}>
+              <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill={favorite ? "currentColor" : "none"}>
+                <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"
+                  stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"/>
+              </svg>
+              {favorite ? "찜함" : "찜"}
+            </button>
+          </div>
           {readCount > 0 && <p className="series-read-count">{stories.length}편 중 {readCount}편 읽음</p>}
           {storageError && <p role="alert" className="py-2 text-sm">{storageError}</p>}
           {!ready && first && <div className="series-actions">
@@ -109,16 +142,23 @@ export function SeriesShell({ label, cover, stories }: { label: string; cover: s
         <ol className="series-episodes">
           {displayed.map((story) => <li key={story.id} data-reading-target={readingTarget === story.id || undefined}>
             <StoryRow story={story} read={readIds.has(story.id)} bookmark={bookmarkIds.has(story.id)}
-              favorite={favoriteIds.has(story.id)} progress={progress.get(story.id) ?? 0}
+              progress={progress.get(story.id) ?? 0}
               seriesLabel={label} seriesRead={readCount} seriesTotal={stories.length} inSeries
-              onToggleBookmark={() => { void toggleBookmark(story.id); }}
-              onToggleFavorite={() => { void toggleFavorite(story.id); }} />
+              onToggleBookmark={() => { void toggleBookmark(story.id); }} />
           </li>)}
         </ol>
       </section>
+      <nav className="related-works" aria-label="공개 순으로 작품 이동">
+        {related.map((work) => <Link key={work.id} href={seriesPath(work.id)} prefetch={false}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={work.cover} alt="" width={115} height={65} loading="lazy" referrerPolicy="no-referrer" />
+          <div><small>{work.caption} {work.years}</small><strong>{work.label}</strong></div>
+        </Link>)}
+      </nav>
       <p className="mt-8 text-xs leading-relaxed text-[var(--color-text-soft)]">
         이 비공식 뷰어에 실린 작품의 권리는 RHAON Entertainment와 Blomics에 있습니다.
       </p>
     </div>
-  </main>;
+    </main>
+  </div>;
 }

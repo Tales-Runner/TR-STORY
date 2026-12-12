@@ -153,11 +153,13 @@ describe("viewer completion", () => {
       getBoundingClientRect: () => ({ top: 0, bottom }),
       querySelectorAll: () => panels,
     } as unknown as HTMLElement;
-    expect(measureReadingProgress(container)?.completed).toBe(false);
+    expect(measureReadingProgress(container)).toMatchObject({ completed: false, pendingThrough: 1, failedPanel: -1 });
+    Object.assign(panels[1].dataset, { ready: "true" });
+    expect(measureReadingProgress(container)).toMatchObject({ completed: false, pendingThrough: 1, failedPanel: 1 });
     panels[1].dataset.loaded = "true";
     expect(measureReadingProgress(container)).toMatchObject({ completed: true, progress: 1 });
     bottom = 700;
-    expect(measureReadingProgress(container)?.completed).toBe(false);
+    expect(measureReadingProgress(container)).toMatchObject({ completed: false, pendingThrough: -1 });
     panels.length = 0;
     expect(measureReadingProgress(container)).toBeUndefined();
   });

@@ -11,7 +11,8 @@ export interface StoryEntry {
   scrollProgress?: number;
   position?: ReadingPosition;
   lastReadAt?: number;
-  favoritedAt?: number;
+  favoritedAt?: number; // 이전 버전에서 회차 단위로 저장
+  seriesFavoritedAt?: number; // 고정된 대표 회차에 저장
   bookmarkedAt?: number;
 }
 
@@ -135,6 +136,12 @@ export const db = {
       return update(id, (entry) => {
         entry.favoritedAt = (entry.favoritedAt ?? 0) > 0 ? 0 : Date.now();
         return entry.favoritedAt > 0;
+      });
+    },
+    toggleSeriesFavoriteAtomic(id: number) {
+      return update(id, (entry) => {
+        entry.seriesFavoritedAt = (entry.seriesFavoritedAt ?? 0) > 0 ? 0 : Date.now();
+        return entry.seriesFavoritedAt > 0;
       });
     },
     toggleBookmarkAtomic(id: number) {

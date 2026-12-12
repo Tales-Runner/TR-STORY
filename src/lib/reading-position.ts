@@ -29,8 +29,12 @@ export function measureReadingProgress(container: HTMLElement) {
   if (!last) return;
   const position = capturePosition(container);
   if (!position) return;
-  const completed = last.getBoundingClientRect().bottom <= container.getBoundingClientRect().bottom + 8 &&
-    panels.every((panel) => panel.dataset.loaded === "true");
+  const atEnd = last.getBoundingClientRect().bottom <= container.getBoundingClientRect().bottom + 8;
+  const completed = atEnd && panels.every((panel) => panel.dataset.loaded === "true");
+  const pendingThrough = atEnd && !completed ? panels.length - 1 : -1;
+  const failedPanel = pendingThrough < 0 ? -1 : panels.findIndex(
+    (panel) => panel.dataset.ready === "true" && panel.dataset.loaded !== "true"
+  );
   const progress = completed ? 1 : Math.min(0.99, (position.panel + position.offset) / panels.length);
-  return { progress, position, completed };
+  return { progress, position, completed, pendingThrough, failedPanel };
 }

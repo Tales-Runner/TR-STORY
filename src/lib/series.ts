@@ -65,7 +65,7 @@ export function compareEpisodes(a: StoryListItem, b: StoryListItem): number {
 }
 
 export function normalizeStoryText(value: string): string {
-  return value.replace(/[\s:：]/g, "").toLowerCase();
+  return value.replace(/[\s:：–—−-]/g, "").toLowerCase();
 }
 
 const byTag = new Map(SERIES_CATALOG.flatMap((series) =>

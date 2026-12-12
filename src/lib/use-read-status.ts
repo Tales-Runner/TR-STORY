@@ -67,8 +67,8 @@ export function useReadStatus(): ReadStatus {
       if (favPendingRef.current.has(id)) return;
       favPendingRef.current.add(id);
       try {
-        if (await db.stories.toggleFavoriteAtomic(id) === null) {
-          setStorageError("즐겨찾기를 저장하지 못했어요. 브라우저의 저장 공간을 확인해 주세요.");
+        if (await db.stories.toggleSeriesFavoriteAtomic(id) === null) {
+          setStorageError("작품 찜을 저장하지 못했어요. 브라우저의 저장 공간을 확인해 주세요.");
           return;
         }
         await refresh();
@@ -105,7 +105,7 @@ export function useReadStatus(): ReadStatus {
     for (const e of entries) {
       recent.set(e.id, Math.max(e.lastReadAt ?? 0, e.readAt));
       if (e.readAt > 0) reads.add(e.id);
-      if ((e.favoritedAt ?? 0) > 0) favs.add(e.id);
+      if ((e.seriesFavoritedAt ?? 0) > 0) favs.add(e.id);
       if ((e.bookmarkedAt ?? 0) > 0) bookmarks.add(e.id);
       if (
         typeof e.scrollProgress === "number" &&

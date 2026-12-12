@@ -1,9 +1,10 @@
 "use client";
 
+import type { ReadingItem } from "@/lib/story-selectors";
 import { useRef } from "react";
 import type React from "react";
 import Link from "next/link";
-import { episodeTitleInSeries } from "@/lib/series";
+import { episodeTitleInSeries, normalizeStoryText } from "@/lib/series";
 import { seriesPath } from "@/lib/series-pages";
 import { rememberReadingCover } from "@/lib/use-reading-entry";
 import { formatDate, parseHashTags } from "@/lib/format";
@@ -66,27 +67,29 @@ const CATEGORY_BG: Record<number, string> = {
   2: "bg-rose-500",
 };
 
-function EpisodeShortcut({ story, label, resume = false }: {
+function EpisodeShortcut({ story, label, action, direct }: {
   story: StoryListItem;
   label: string;
-  resume?: boolean;
+  action?: string;
+  direct?: boolean;
 }) {
   const title = episodeTitleInSeries(story.subject, label);
   return (
     <Link href={story.hasImages ? `/stories/${story.id}/` : `${OFFICIAL_STORY_BASE}/${story.id}`}
-      prefetch={false} className="shelf-shortcut">
+      prefetch={false} className={direct ? "read-button direct-episode" : "shelf-shortcut"}>
       <span className="sr-only">{label} </span>
-      {resume && <strong>이어 읽기</strong>}
-      <span>{title}</span>
+      {action && <strong>{action}</strong>}
+      {direct ? <>{title} {story.category === STORY_CATEGORY.VIDEO || !story.hasImages ? "보기" : "읽기"}</> : <span>{title}</span>}
       <span aria-hidden="true">{story.hasImages ? "→" : "↗"}</span>
     </Link>
   );
 }
 
-export function SeriesCard({ data, reading, showMatches, priority }: {
+export function SeriesCard({ data, reading, showMatches, direct, priority }: {
   data: SeriesCardData;
-  reading?: StoryListItem;
+  reading?: ReadingItem;
   showMatches: boolean;
+  direct?: boolean;
   priority: boolean;
 }) {
   const coverRef = useRef<HTMLImageElement>(null);
@@ -110,16 +113,16 @@ export function SeriesCard({ data, reading, showMatches, priority }: {
         <div className="shelf-caption">
           <h3>{data.label}<span aria-hidden="true">→</span></h3>
           <p className="shelf-card-meta">
-            {data.count < data.totalCount && <span>전체 {data.totalCount}편 중</span>}
-            {webtoons > 0 && <span>웹툰 {webtoons}편</span>}
-            {videos > 0 && <span>영상 {videos}편</span>}
+            {data.count < data.totalCount && <span>{data.totalCount}편 중 {data.count}편 일치</span>}
+            {data.count === data.totalCount && webtoons > 0 && <span>웹툰 {webtoons}편</span>}
+            {data.count === data.totalCount && videos > 0 && <span>영상 {videos}편</span>}
             {data.readCount > 0 && <span className="shelf-card-reading">{progress}</span>}
           </p>
         </div>
       </Link>
       {showMatches && first ? (
         <>
-          <EpisodeShortcut story={first} label={data.label} />
+          <EpisodeShortcut story={first} label={data.label} direct={direct} />
           {others.length > 0 && (
             <details className="shelf-matches">
               <summary>일치한 회차 {others.length}편 더 보기</summary>
@@ -127,8 +130,8 @@ export function SeriesCard({ data, reading, showMatches, priority }: {
             </details>
           )}
         </>
-      ) : reading && data.matches.some((s) => s.id === reading.id) ? (
-        <EpisodeShortcut story={reading} label={data.label} resume />
+      ) : reading && data.matches.some((s) => s.id === reading.story.id) ? (
+        <EpisodeShortcut story={reading.story} label={data.label} action={reading.kind === "resume" ? "이어서" : "다음 회차"} />
       ) : null}
     </>
   );
@@ -138,30 +141,27 @@ export function StoryRow({
   story,
   read,
   bookmark,
-  favorite,
   progress,
   seriesLabel,
   seriesRead,
   seriesTotal,
   inSeries = false,
   onToggleBookmark,
-  onToggleFavorite,
 }: {
   story: StoryListItem;
   read: boolean;
   bookmark: boolean;
-  favorite: boolean;
   progress: number;
   seriesLabel: string | null;
   seriesRead: number;
   seriesTotal: number;
   inSeries?: boolean;
   onToggleBookmark: (e: React.MouseEvent) => void;
-  onToggleFavorite: (e: React.MouseEvent) => void;
 }) {
   const label = STORY_CATEGORY_LABEL[story.category] ?? "기타";
   const title = inSeries && seriesLabel ? episodeTitleInSeries(story.subject, seriesLabel) : story.subject;
-  const tags = inSeries ? [] : parseHashTags(story.hashTagSubject).filter((tag) => tag !== "웹툰" && tag !== "영상");
+  const tags = inSeries ? [] : parseHashTags(story.hashTagSubject).filter((tag) =>
+    tag !== "웹툰" && tag !== "영상" && !normalizeStoryText(title).includes(normalizeStoryText(tag)));
   const showSeriesProgress =
     !inSeries &&
     seriesLabel &&
@@ -180,7 +180,7 @@ export function StoryRow({
         {...(!hasImages
           ? { target: "_blank", rel: "noreferrer noopener" }
           : null)}
-        className="group flex min-w-0 flex-1 items-center gap-3 rounded-md py-3"
+        className="story-row group flex min-w-0 flex-1 items-center gap-3 rounded-md py-3"
       >
         <div className="relative aspect-[560/316] w-[88px] shrink-0 overflow-hidden rounded-md bg-[var(--color-surface-alt)] sm:w-[104px]">
           {story.thumbnail && (
@@ -238,7 +238,7 @@ export function StoryRow({
 
         <div className="min-w-0 flex-1">
           <h3
-            className={`text-[15px] font-semibold leading-snug group-hover:underline underline-offset-4 ${
+            className={`text-[15px] font-semibold leading-snug break-keep group-hover:text-[var(--color-brand)] ${
               read ? "text-[var(--color-text-soft)]" : "text-[var(--color-text)]"
             }`}
           >
@@ -299,31 +299,6 @@ export function StoryRow({
               d="M6 2h12a1 1 0 011 1v19l-7-4-7 4V3a1 1 0 011-1z"
               stroke="currentColor"
               strokeWidth="1.6"
-              strokeLinejoin="round"
-            />
-          </svg>
-        </button>
-        <button
-          onClick={onToggleFavorite}
-          aria-label={`${title} ${favorite ? "즐겨찾기 해제" : "즐겨찾기"}`}
-          aria-pressed={favorite}
-          title={favorite ? "즐겨찾기 해제" : "즐겨찾기"}
-          className={`inline-flex h-11 w-11 items-center justify-center transition-colors ${
-            favorite
-              ? "text-amber-500"
-              : "text-[var(--color-text-muted)] hover:text-[var(--color-text-soft)]"
-          }`}
-        >
-          <svg
-            width="20"
-            height="20"
-            viewBox="0 0 24 24"
-            fill={favorite ? "currentColor" : "none"}
-          >
-            <path
-              d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"
-              stroke="currentColor"
-              strokeWidth="1.5"
               strokeLinejoin="round"
             />
           </svg>

@@ -24,7 +24,7 @@ export function ReadingBackup({ onImported }: { onImported: () => Promise<void> 
       link.click();
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 10000);
-      setMessage(`${data.entries.length}개 회차 기록의 다운로드를 시작했어요. 새 주소의 ‘내 기록’에서 가져올 수 있어요.`);
+      setMessage(`${data.entries.length}개 회차 기록의 다운로드를 시작했어요. 새 주소의 ‘내 서재’에서 가져올 수 있어요.`);
     } catch { setMessage("기록을 내보내지 못했어요. 브라우저의 사이트 저장소 설정을 확인해 주세요."); }
     finally { setBusy(false); }
   }
@@ -49,7 +49,7 @@ export function ReadingBackup({ onImported }: { onImported: () => Promise<void> 
     try {
       await db.stories.importEntries(backup.entries);
       await onImported();
-      setMessage(`${backup.entries.length}개 회차 기록을 합쳤어요. 기존 책갈피와 즐겨찾기는 유지하고, 더 최근에 읽던 위치를 사용해요.`);
+      setMessage(`${backup.entries.length}개 회차 기록을 합쳤어요. 기존 책갈피와 작품 찜은 유지하고, 더 최근에 읽던 위치를 사용해요.`);
       setBackup(null);
     } catch { setMessage("기록을 저장하지 못했어요. 브라우저의 사이트 저장소 설정을 확인해 주세요."); }
     finally { setBusy(false); }
@@ -60,7 +60,7 @@ export function ReadingBackup({ onImported }: { onImported: () => Promise<void> 
       읽기 기록 옮기기
     </summary>
     <p id="reading-backup-title" className="mt-1 text-sm leading-relaxed text-[var(--color-text-soft)]">
-      읽던 위치와 책갈피, 즐겨찾기를 파일로 옮깁니다. 다른 기기에서 파일을 가져오면 기록이 복원됩니다. 파일은 서버로 전송되지 않습니다.
+      읽던 위치와 책갈피, 작품 찜을 파일로 옮깁니다. 다른 기기에서 파일을 가져오면 기록이 복원됩니다. 파일은 서버로 전송되지 않습니다.
     </p>
     <div className="mt-4 flex flex-wrap gap-2">
       <button type="button" disabled={busy} onClick={download}
