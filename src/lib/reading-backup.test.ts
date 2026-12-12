@@ -33,6 +33,17 @@ describe("portable reading records", () => {
     expect(entry.lastReadAt).toBe(400);
   });
 
+  it("keeps future timestamps from locking the position or hiding newer local records", () => {
+    const future = Date.now() + 86400000;
+    const skewed = { ...entry, lastReadAt: future, readAt: future, scrollProgress: 0.9 };
+    const [clean] = createReadingBackup([skewed]).entries;
+    expect(clean.lastReadAt).toBe(0);
+    expect(clean.readAt).toBeLessThanOrEqual(Date.now());
+    expect(clean.scrollProgress).toBe(0.9);
+    expect(mergeReadingEntries([entry], [skewed])[0].scrollProgress).toBe(0.4);
+    expect(mergeReadingEntries([skewed], [entry])[0].scrollProgress).toBe(0.4);
+  });
+
   it("removes a stale panel position when a newer legacy percentage is imported", () => {
     const [merged] = mergeReadingEntries([entry], [{ id: 260, readAt: 0, lastReadAt: 500, scrollProgress: 0.7 }]);
     expect(merged.position).toBeUndefined();

@@ -1,3 +1,4 @@
+import { clearPending, currentProgress, pendingProgress, recoverProgress, saveProgress, withPendingProgress } from "./progress-checkpoint";
 import { mergeReadingEntries } from "./reading-backup";
 
 const DB_NAME = "tr-story";
@@ -27,8 +28,9 @@ function open(): Promise<IDBDatabase> {
     };
     req.onsuccess = () => {
       const idb = req.result;
+      idb.onclose = () => { dbPromise = null; };
       idb.onversionchange = () => { idb.close(); dbPromise = null; };
-      resolve(idb);
+      recoverProgress(idb).then(() => resolve(idb), reject);
     };
     req.onerror = () => reject(req.error);
   }).catch((error) => { dbPromise = null; throw error; });
@@ -69,46 +71,50 @@ async function write(op: (store: IDBObjectStore) => void): Promise<void> {
   });
 }
 
+async function readEntries() {
+  const idb = await open();
+  const entries = await new Promise<StoryEntry[]>((resolve, reject) => {
+    const tx = idb.transaction(STORE);
+    const request = tx.objectStore(STORE).getAll();
+    tx.oncomplete = () => resolve(request.result);
+    tx.onabort = tx.onerror = () => reject(tx.error ?? new Error("Storage unavailable"));
+  });
+  const pending = pendingProgress();
+  return { entries: withPendingProgress(entries, pending), hasPending: pending.length > 0 };
+}
+
 export const db = {
   stories: {
+    readEntries,
     async exportEntries(): Promise<StoryEntry[]> {
-      const idb = await open();
-      return new Promise((resolve, reject) => {
-        const tx = idb.transaction(STORE);
-        const request = tx.objectStore(STORE).getAll();
-        tx.oncomplete = () => resolve(request.result);
-        tx.onabort = tx.onerror = () => reject(tx.error ?? new Error("Storage unavailable"));
-      });
+      return (await readEntries()).entries;
     },
     async importEntries(entries: StoryEntry[]): Promise<void> {
       const idb = await open();
       return new Promise((resolve, reject) => {
         const tx = idb.transaction(STORE, "readwrite");
         const store = tx.objectStore(STORE);
+        const ids = new Set(entries.map((entry) => entry.id));
+        const pending = pendingProgress().filter((record) => ids.has(record.id));
         const request = store.getAll();
         request.onsuccess = () => {
-          for (const entry of mergeReadingEntries(request.result, entries)) store.put(entry);
+          // 가져오는 회차와 무관한 복구 실패가 가져오기까지 막지 않도록 한다.
+          const local = request.result.filter((entry: StoryEntry) => ids.has(entry.id));
+          for (const entry of mergeReadingEntries(withPendingProgress(local, pending), entries)) store.put(entry);
         };
-        tx.oncomplete = () => resolve();
+        tx.oncomplete = () => { pending.forEach(clearPending); resolve(); };
         tx.onabort = tx.onerror = () => reject(tx.error ?? new Error("Storage unavailable"));
       });
     },
     getAll(): Promise<StoryEntry[]> {
-      return safe(async () => {
-        const idb = await open();
-        return new Promise<StoryEntry[]>((resolve, reject) => {
-          const req = idb.transaction(STORE).objectStore(STORE).getAll();
-          req.onsuccess = () => resolve(req.result);
-          req.onerror = () => reject(req.error);
-        });
-      }, []);
+      return safe(async () => (await readEntries()).entries, []);
     },
     get(id: number): Promise<StoryEntry | undefined> {
       return safe(async () => {
         const idb = await open();
         return new Promise<StoryEntry | undefined>((resolve, reject) => {
           const req = idb.transaction(STORE).objectStore(STORE).get(id);
-          req.onsuccess = () => resolve(req.result);
+          req.onsuccess = () => resolve(currentProgress(id, req.result));
           req.onerror = () => reject(req.error);
         });
       }, undefined);
@@ -116,13 +122,8 @@ export const db = {
     put: (entry: StoryEntry) => safe(() => write((store) => { store.put(entry); }), undefined),
     remove: (id: number) => safe(() => write((store) => { store.delete(id); }), undefined),
     clear: () => safe(() => write((store) => { store.clear(); }), undefined),
-    updateProgress(id: number, scrollProgress: number, position?: ReadingPosition) {
-      return update(id, (entry) => {
-        entry.scrollProgress = scrollProgress;
-        entry.lastReadAt = Date.now();
-        if (position) entry.position = position;
-        return true;
-      });
+    updateProgress(id: number, scrollProgress: number, position?: ReadingPosition, completed = false) {
+      return safe(() => saveProgress(open, id, scrollProgress, position, completed), null);
     },
     toggleReadAtomic(id: number) {
       return update(id, (entry) => {

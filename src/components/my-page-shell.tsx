@@ -1,5 +1,7 @@
 "use client";
 
+import { useReadingEntry } from "@/lib/use-reading-entry";
+
 import { useEffect, useMemo } from "react";
 import Link from "next/link";
 import { formatDate, parseHashTags } from "@/lib/format";
@@ -13,7 +15,7 @@ import {
   getTimedStories,
   mapStoriesById,
 } from "@/lib/story-selectors";
-import { BottomNav } from "./bottom-nav";
+import { LibraryNav } from "./library-nav";
 import { readListReturn, rememberList } from "@/lib/list-navigation";
 import { ReadingBackup } from "./reading-backup";
 
@@ -42,7 +44,8 @@ function formatRelative(ms: number): string {
 }
 
 export function MyPageShell({ stories }: { stories: StoryListItem[] }) {
-  const { readIds, progress, lastReadAt, entries, ready, refresh } = useReadStatus();
+  const entryRef = useReadingEntry<HTMLDivElement>("library", "records");
+  const { readIds, progress, lastReadAt, entries, ready, storageError, refresh } = useReadStatus();
   useEffect(() => {
     if (!ready) return;
     const saved = readListReturn();
@@ -67,8 +70,8 @@ export function MyPageShell({ stories }: { stories: StoryListItem[] }) {
 
   // Unfinished episodes ordered by the last reading time.
   const continueReading = useMemo(() => {
-    return getContinueReading(stories, progress, lastReadAt, 8);
-  }, [stories, progress, lastReadAt]);
+    return getContinueReading(stories, progress, lastReadAt, 8, readIds);
+  }, [stories, progress, lastReadAt, readIds]);
 
   // 읽음 타임라인 (readAt 내림차순, 날짜별 그룹)
   const readTimeline = useMemo(() => {
@@ -90,37 +93,33 @@ export function MyPageShell({ stories }: { stories: StoryListItem[] }) {
   ].filter(({ count }) => count > 0);
 
   return (
-    <main className="mx-auto w-full max-w-[900px] px-4 pb-28 md:pb-12 pt-6"
+    <main className="reading-library mx-auto w-full max-w-[900px] px-[18px] pb-12 pt-6"
       onClickCapture={(event) => {
         if ((event.target as Element).closest("a")?.getAttribute("href")?.includes("/stories/")) rememberList();
       }}>
-      <header className="mb-6">
-        {/* "← 홈으로" 는 모바일에선 BottomNav 가 대신함. 데스크탑에서만 보임. */}
-        <Link
-          href="/"
-          className="hidden md:inline-flex items-center gap-1 text-xs text-[var(--color-text-soft)] hover:text-[var(--color-brand)]"
-        >
-          ← 홈으로
-        </Link>
+      <LibraryNav current="records" />
+      <div ref={entryRef}>
+      <header className="mb-6 pb-[18px]">
         <h1 className="mt-3 text-2xl font-bold text-[var(--color-text)]">
-          마이페이지
+          내 기록
         </h1>
       </header>
 
+      {storageError && <p role="alert" className="py-2 text-sm">{storageError}</p>}
       {!ready ? (
         <p role="status" className="py-12 text-sm text-[var(--color-text-soft)]">기록을 불러오는 중…</p>
       ) : sections.length === 0 ? (
-        <section aria-labelledby="empty-library" className="border-t border-[var(--color-border)] py-10 sm:py-14">
-          <h2 id="empty-library" className="text-lg font-semibold">아직 읽기 기록이 없어요</h2>
-          <p className="mt-2 text-sm text-[var(--color-text-soft)]">읽던 회차와 저장한 작품이 여기에 모여요.</p>
+        <section aria-labelledby="empty-library" className="library-empty">
+          <h2 id="empty-library" className="text-lg font-semibold">아직 읽은 회차가 없어요</h2>
+          <p className="mt-2 text-sm text-[var(--color-text-soft)]">작품을 읽다가 나와도 여기서 이어 볼 수 있어요.</p>
           <Link href="/" className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-lg bg-[var(--color-brand-strong)] px-4 text-sm font-semibold text-white">
-            작품 둘러보기 <span aria-hidden="true">→</span>
+            첫 작품 고르기 <span aria-hidden="true">→</span>
           </Link>
         </section>
       ) : (
         <>
           {sections.length > 1 && (
-            <nav aria-label="내 기록 바로가기" className="mb-5 flex flex-wrap gap-x-5 border-b border-[var(--color-border)]">
+            <nav aria-label="내 기록 바로가기" className="mb-5 flex flex-wrap gap-x-5">
               {sections.map(({ id, title }) => (
                 <a key={id} href={`#${id}`} className="inline-flex min-h-11 items-center text-sm text-[var(--color-text-soft)] underline-offset-4 hover:underline">
                   {title}
@@ -135,7 +134,7 @@ export function MyPageShell({ stories }: { stories: StoryListItem[] }) {
             count={bookmarks.length}
             icon="bookmark"
           >
-            <ul className="grid grid-cols-1 sm:grid-cols-2 sm:gap-x-6 divide-y divide-[var(--color-border)] sm:divide-y-0">
+            <ul className="grid grid-cols-1 sm:grid-cols-2 sm:gap-x-6 gap-y-1">
               {bookmarks.map(({ story, at }) => (
                 <li key={`bm-${story.id}`}>
                   <SmallCard
@@ -154,7 +153,7 @@ export function MyPageShell({ stories }: { stories: StoryListItem[] }) {
             count={continueReading.length}
             icon="bookopen"
           >
-            <ul className="grid grid-cols-1 sm:grid-cols-2 sm:gap-x-6 divide-y divide-[var(--color-border)] sm:divide-y-0">
+            <ul className="grid grid-cols-1 sm:grid-cols-2 sm:gap-x-6 gap-y-1">
               {continueReading.map((s) => (
                 <li key={`con-${s.id}`}>
                   <SmallCard
@@ -173,7 +172,7 @@ export function MyPageShell({ stories }: { stories: StoryListItem[] }) {
             count={favorites.length}
             icon="star"
           >
-            <ul className="grid grid-cols-1 sm:grid-cols-2 sm:gap-x-6 divide-y divide-[var(--color-border)] sm:divide-y-0">
+            <ul className="grid grid-cols-1 sm:grid-cols-2 sm:gap-x-6 gap-y-1">
               {favorites.map(({ story, at }) => (
                 <li key={`fav-${story.id}`}>
                   <SmallCard
@@ -275,13 +274,13 @@ export function MyPageShell({ stories }: { stories: StoryListItem[] }) {
 
       <ReadingBackup onImported={refresh} />
 
-      <footer className="mt-12 border-t border-[var(--color-border)] pt-6 text-center text-[11px] text-[var(--color-text-muted)]">
+      <footer className="mt-12 pt-6 text-center text-[11px] text-[var(--color-text-muted)]">
         <Link href="/privacy/" className="underline">
           개인정보 처리 안내
         </Link>
       </footer>
+      </div>
 
-      <BottomNav />
     </main>
   );
 }
@@ -383,10 +382,10 @@ function SmallCard({
   const tags = parseHashTags(story.hashTagSubject).filter(
     (t) => t !== "웹툰" && t !== "영상"
   );
-  const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
-  const fullHref = `${basePath}/stories/${story.id}/`;
+  const fullHref = `/stories/${story.id}/`;
   return (
-    <a
+    <Link
+      prefetch={false}
       href={fullHref}
       className="flex gap-3 py-1.5 transition active:scale-[0.99]"
     >
@@ -425,9 +424,9 @@ function SmallCard({
           {story.subject}
         </h3>
         <p className="text-[11px] text-[var(--color-text-muted)] truncate">
-          {tags.join(" · ") || " "}
+          {tags.join(", ") || " "}
         </p>
       </div>
-    </a>
+    </Link>
   );
 }

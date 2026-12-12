@@ -1,16 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { RefObject } from "react";
 
 const RESUME_AUTO_DISMISS_MS = 6000;
 
 export function useResumePrompt({
   storyId,
-  scrollRef,
 }: {
   storyId: number;
-  scrollRef: RefObject<HTMLElement | null>;
 }) {
   const [resumePercent, setResumePercent] = useState<number | null>(null);
   const [resumeHoldOpen, setResumeHoldOpen] = useState(false);
@@ -43,15 +40,9 @@ export function useResumePrompt({
     /* eslint-enable react-hooks/set-state-in-effect */
   }, [storyId]);
 
-  const handleResumeReset = useCallback(() => {
-    scrollRef.current?.scrollTo({ top: 0, behavior: "smooth" });
-    dismissResume();
-  }, [scrollRef, dismissResume]);
-
   return {
     resumePercent,
     setResumePercent,
-    handleResumeReset,
     dismissResume,
     setResumeHoldOpen,
   };

@@ -11,6 +11,14 @@ describe("reading navigation", () => {
     expect(parseHomeFilters("?series=테일즈%20아틀리에")).toMatchObject({ sort: "asc", view: "episode" });
     expect(parseHomeFilters("?status=bad&view=bad")).toMatchObject({ status: "all", view: "series" });
   });
+  it("keeps the current tab and sort when narrowing by series", () => {
+    for (const view of ["series", "episode"] as const) {
+      for (const sort of ["asc", "desc"] as const) {
+        const filters = { ...parseHomeFilters("?q=카오스"), series: "카오스 제로", view, sort };
+        expect(parseHomeFilters(homeQuery(filters))).toEqual(filters);
+      }
+    }
+  });
   it("only accepts local home and library return destinations", () => {
     expect(localListPath("/TR-STORY/?series=a", "/TR-STORY")).toBe("/?series=a");
     expect(localListPath("/TR-STORY/me/", "/TR-STORY")).toBe("/me/");

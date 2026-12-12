@@ -71,8 +71,20 @@ export function WebtoonImage({
         />
       )}
       {errored && (
-        <div className="py-16 text-center text-xs text-white/40">
-          이미지를 불러올 수 없습니다.
+        <div className="flex min-h-[400px] flex-col items-center justify-center gap-3 text-sm leading-normal text-white/80">
+          <p role="status">{panel + 1}번째 이미지를 불러오지 못했어요.</p>
+          <button
+            type="button"
+            aria-label={`${panel + 1}번째 이미지 다시 불러오기`}
+            onClick={(event) => {
+              event.stopPropagation();
+              setInView(true);
+              setErrored(false);
+            }}
+            className="min-h-11 rounded-lg bg-[var(--color-brand)] px-4 font-semibold text-white hover:brightness-125 active:brightness-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          >
+            다시 불러오기
+          </button>
         </div>
       )}
     </div>

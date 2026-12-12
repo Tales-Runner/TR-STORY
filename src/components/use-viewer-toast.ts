@@ -9,7 +9,7 @@ export function useViewerToast() {
   const showToast = useCallback((msg: string) => {
     setViewerToast(msg);
     clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = setTimeout(() => setViewerToast(null), 1800);
+    toastTimerRef.current = setTimeout(() => setViewerToast(null), msg.length > 18 ? 5000 : 1800);
   }, []);
 
   useEffect(() => {

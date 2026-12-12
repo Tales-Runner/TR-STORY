@@ -19,26 +19,33 @@ export function useStoryViewerStatus({
 
   useEffect(() => {
     let cancelled = false;
-    db.stories.getAll().then((entries) => {
+    db.stories.readEntries().then(({ entries, hasPending }) => {
       if (cancelled) return;
+      if (hasPending) showToast("일부 읽기 기록이 임시 저장 중이에요. 저장 공간을 확인해 주세요");
       setReadIds(new Set(entries.filter((e) => e.readAt > 0).map((e) => e.id)));
       const cur = entries.find((e) => e.id === storyId);
       setIsRead(!!(cur && cur.readAt > 0));
       setIsFavorite(!!(cur && (cur.favoritedAt ?? 0) > 0));
       setIsBookmarked(!!(cur && (cur.bookmarkedAt ?? 0) > 0));
+    }).catch(() => {
+      if (!cancelled) showToast("기록을 불러올 수 없어요. 브라우저의 저장소 설정을 확인해 주세요");
     });
     return () => {
       cancelled = true;
     };
+  }, [storyId, showToast]);
+
+  const onReadSaved = useCallback(() => {
+    setIsRead(true);
+    setReadIds((p) => p.has(storyId) ? p : new Set(p).add(storyId));
   }, [storyId]);
 
   const handleMarkRead = useCallback(async () => {
     if (isRead) return;
-    const result = await db.stories.markReadAtomic(storyId);
-    if (result === null) { showToast("이 기기에 읽기 기록을 저장하지 못했어요"); return; }
-    setIsRead(true);
-    setReadIds((p) => new Set(p).add(storyId));
-  }, [storyId, isRead, showToast]);
+    const result = await db.stories.updateProgress(storyId, 1, undefined, true);
+    if (result === null) { showToast("이 기기에 시청 기록을 저장하지 못했어요"); return; }
+    onReadSaved();
+  }, [storyId, isRead, showToast, onReadSaved]);
 
   const toggleFavorite = useCallback(async () => {
     if (favPendingRef.current) return;
@@ -72,6 +79,7 @@ export function useStoryViewerStatus({
     isBookmarked,
     readIds,
     handleMarkRead,
+    onReadSaved,
     toggleFavorite,
     toggleBookmark,
   };

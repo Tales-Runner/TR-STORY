@@ -1,10 +1,11 @@
 "use client";
 
+import { useReadingEntry } from "@/lib/use-reading-entry";
+
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
 import { localListPath, readListReturn } from "@/lib/list-navigation";
-import { seriesLabel } from "@/lib/series";
+import { seriesForStory } from "@/lib/series";
 import { seriesPath } from "@/lib/series-pages";
 import type { StoryDetail, StoryListItem } from "@/lib/types";
 import { useBodyScrollLock } from "@/lib/use-body-scroll-lock";
@@ -41,6 +42,7 @@ export function StoryViewer({
 }) {
   const router = useRouter();
   const idx = siblings.findIndex((s) => s.id === story.id);
+  const entryRef = useReadingEntry<HTMLDivElement>("reader", String(story.id), idx);
   const prev = idx > 0 ? siblings[idx - 1] : null;
   const next = idx >= 0 && idx < siblings.length - 1 ? siblings[idx + 1] : null;
   const hasPrev = !!prev;
@@ -61,13 +63,14 @@ export function StoryViewer({
   const tapHintTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const { viewerToast, showToast } = useViewerToast();
-  const onSaveError = useCallback(() => showToast("이 기기에 읽기 위치를 저장하지 못했어요"), [showToast]);
+  const onSaveError = useCallback(() => showToast("이 기기에 읽기 기록을 저장하지 못했어요. 저장 공간을 확인해 주세요"), [showToast]);
   const {
     isRead,
     isFavorite,
     isBookmarked,
     readIds,
     handleMarkRead,
+    onReadSaved,
     toggleFavorite,
     toggleBookmark,
   } = useStoryViewerStatus({ storyId: story.id, showToast });
@@ -127,18 +130,16 @@ export function StoryViewer({
   const {
     resumePercent,
     setResumePercent,
-    handleResumeReset,
     dismissResume,
     setResumeHoldOpen,
-  } = useResumePrompt({ storyId: story.id, scrollRef });
+  } = useResumePrompt({ storyId: story.id });
 
-  const { scrollProgress, handleScroll: restoreHandleScroll, restoreThrough, cancelRestore } =
+  const { scrollProgress, handleScroll: restoreHandleScroll, restoreThrough, resetPosition } =
     useScrollRestore({
       storyId: story.id,
       scrollRef,
-      onMarkRead: handleMarkRead,
+      onReadSaved,
       onResumeFromPercent: setResumePercent,
-      isRead,
       onSaveError,
     });
 
@@ -151,7 +152,7 @@ export function StoryViewer({
   const goClose = useCallback(() => {
     const saved = readListReturn();
     const path = saved ? localListPath(saved.href, process.env.NEXT_PUBLIC_BASE_PATH ?? "") : null;
-    router.push(path ?? seriesPath(seriesLabel(story) ?? "기타"));
+    router.push(path ?? seriesPath(seriesForStory(story).id));
   }, [router, story]);
   const goJump = useCallback(
     (id: number) => {
@@ -237,7 +238,7 @@ export function StoryViewer({
     : "opacity-0 pointer-events-none -translate-y-1";
 
   const titleId = `story-viewer-title-${story.id}`;
-  const label = seriesLabel(story) ?? "기타";
+  const { id: seriesId, label } = seriesForStory(story);
 
   return (
     <div
@@ -283,20 +284,16 @@ export function StoryViewer({
             isBookmarked={isBookmarked}
             onToggleBookmark={toggleBookmark}
           />
-          <ViewerMedia story={story} restoreThrough={restoreThrough} />
-          <ViewerEndCta
-            storyId={story.id}
-            hasNext={hasNext}
-            nextSubject={next?.subject}
-            isRead={isRead}
-            onNext={goNext}
-            onClose={goClose}
-          />
-          <nav aria-label="회차 경로" className="flex flex-wrap justify-center gap-x-5 px-4 pb-28 text-sm text-white/75"
-            onClick={(event) => event.stopPropagation()}>
-            <Link href={seriesPath(label)} prefetch={false} className="inline-flex min-h-11 items-center underline underline-offset-4">{label} 회차 모음</Link>
-            <Link href="/" prefetch={false} className="inline-flex min-h-11 items-center underline underline-offset-4">전체 시리즈</Link>
-          </nav>
+          <div ref={entryRef}>
+            <ViewerMedia isRead={isRead} onMarkRead={handleMarkRead} story={story} restoreThrough={restoreThrough} />
+            <ViewerEndCta
+              storyId={story.id}
+              next={next}
+              isRead={isRead}
+              seriesHref={seriesPath(seriesId)}
+              seriesName={label}
+            />
+          </div>
         </div>
 
         <ViewerBottomBar
@@ -320,7 +317,7 @@ export function StoryViewer({
         {resumePercent !== null && (
           <ResumeBanner
             resumePercent={resumePercent}
-            onReset={() => { cancelRestore(); handleResumeReset(); }}
+            onReset={() => { resetPosition(); dismissResume(); }}
             onDismiss={dismissResume}
             onHoldChange={setResumeHoldOpen}
           />

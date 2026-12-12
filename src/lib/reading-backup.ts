@@ -16,6 +16,17 @@ const record = (value: unknown): value is Record<string, unknown> =>
 const nonnegative = (value: unknown): value is number =>
   typeof value === "number" && Number.isFinite(value) && value >= 0;
 
+// 미래 시각은 기기 간 선후 관계를 알 수 없다. 위치 자체는 보존하되,
+// 이미 정상 시각으로 저장된 위치보다 우선하지 않도록 한다.
+export function normalizeReadingTimes(entry: StoryEntry, now: number): StoryEntry {
+  const clean = { ...entry };
+  for (const field of timestamps) {
+    const time = entry[field];
+    if (time !== undefined && time > now) clean[field] = field === "lastReadAt" ? 0 : now;
+  }
+  return clean;
+}
+
 export function parseReadingBackup(text: string): ReadingBackup {
   if (new TextEncoder().encode(text).length > MAX_BACKUP_BYTES) throw new Error("파일은 1MB 이하여야 해요.");
   let value: unknown;
@@ -25,6 +36,7 @@ export function parseReadingBackup(text: string): ReadingBackup {
       !Array.isArray(value.entries) || value.entries.length > MAX_ENTRIES) {
     throw new Error("TR Story에서 내보낸 기록 파일을 선택해 주세요.");
   }
+  const now = Date.now();
   const seen = new Set<number>();
   const entries = value.entries.map((entry): StoryEntry => {
     if (!record(entry) || !Number.isSafeInteger(entry.id) || (entry.id as number) <= 0 ||
@@ -49,7 +61,7 @@ export function parseReadingBackup(text: string): ReadingBackup {
           !nonnegative(position.offset) || position.offset > 1) throw new Error("읽던 위치가 올바르지 않아요.");
       clean.position = { panel: position.panel as number, offset: position.offset };
     }
-    return clean;
+    return normalizeReadingTimes(clean, now);
   });
   return { app: "tr-story", version: 1, exportedAt: value.exportedAt, entries };
 }
@@ -59,8 +71,10 @@ export function createReadingBackup(entries: StoryEntry[]): ReadingBackup {
 }
 
 export function mergeReadingEntries(existing: StoryEntry[], incoming: StoryEntry[]): StoryEntry[] {
-  const merged = new Map(existing.map((entry) => [entry.id, entry]));
-  for (const entry of incoming) {
+  const now = Date.now();
+  const merged = new Map(existing.map((entry) => [entry.id, normalizeReadingTimes(entry, now)]));
+  for (const source of incoming) {
+    const entry = normalizeReadingTimes(source, now);
     const local = merged.get(entry.id);
     if (!local) { merged.set(entry.id, { ...entry }); continue; }
     const next = { ...local };

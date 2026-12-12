@@ -7,12 +7,12 @@ const OFFICIAL_OG_IMAGE =
 
 export const metadata: Metadata = {
   robots: { index: false, follow: true, googleBot: { index: false, follow: true } },
-  title: "마이페이지",
+  title: "내 기록",
   description:
     "내가 책갈피한 회차, 즐겨찾기, 읽은 회차 타임라인을 한 자리에서 확인. 모든 기록은 본인 브라우저에만 저장됩니다.",
   alternates: { canonical: "/me/" },
   openGraph: {
-    title: "마이페이지 — TR Story",
+    title: "내 기록 — TR Story",
     description:
       "내 책갈피·즐겨찾기·읽은 시점을 한 자리에서 확인. 본인 브라우저에만 저장.",
     url: "/me/",
@@ -27,7 +27,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "마이페이지 — TR Story",
+    title: "내 기록 — TR Story",
     images: [OFFICIAL_OG_IMAGE],
   },
 };

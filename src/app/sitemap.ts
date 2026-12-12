@@ -20,8 +20,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "monthly",
       priority: 0.8,
     }));
-  const series: MetadataRoute.Sitemap = getSeriesPages(list).map(({ label }) => ({
-    url: siteUrl(seriesPath(label)), changeFrequency: "monthly", priority: 0.9,
+  const series: MetadataRoute.Sitemap = getSeriesPages(list).map(({ id }) => ({
+    url: siteUrl(seriesPath(id)), changeFrequency: "monthly", priority: 0.9,
   }));
 
   return [home, ...series, ...stories];

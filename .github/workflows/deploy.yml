@@ -1,87 +1,122 @@
 name: Deploy to GitHub Pages
 
 on:
-  # 코드 push 시 즉시 빌드
   push:
     branches: [main]
-  # 수동 trigger ("Run workflow" 버튼) — 데이터 새로고침 시도용
   workflow_dispatch:
-  # 예약 실행 없음. 2026-09-09 실행에서 Origin 제거 후에도 CI 403 확인.
-  # IP 차단 여부는 응답 본문을 포함한 재진단 필요. 로컬 갱신은:
-  #   npm run fetch-data && git commit -am "data: refresh" && git push
+  schedule:
+    # 매주 목요일 10:17 KST
+    - cron: "17 1 * * 4"
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
-# 동시 배포는 한 번에 하나만; 진행 중인 배포는 cancel 안 하고 큐잉.
 concurrency:
-  group: "pages"
+  group: pages
   cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
+      - name: main 브랜치만 배포
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::수동 갱신은 main 브랜치에서 실행하세요."
+          exit 1
       - uses: actions/checkout@v4
-
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
-          cache: "npm"
-
+          node-version: "22"
+          cache: npm
       - run: npm ci
 
-      - name: Verify
-        run: |
-          npm run typecheck
-          npm run lint
-          npm test
-
-      - name: Try to refresh stories from upstream
+      - name: 예약 및 수동 실행에서만 공식 데이터 갱신
         id: refresh
+        if: github.event_name != 'push'
         timeout-minutes: 10
-        # 코드 push 는 기존 스냅샷으로 배포할 수 있지만 수동 갱신은 실패를 숨기지 않는다.
         run: npm run fetch-data
-        continue-on-error: ${{ github.event_name == 'push' }}
 
-      - name: Report data freshness
-        if: ${{ !cancelled() && steps.refresh.outcome != 'skipped' }}
+      - name: 스냅샷 및 코드 검증
+        run: npm run verify
+
+      - name: 데이터 확인 시각과 수집 결과 요약
+        if: "!cancelled() && hashFiles('src/data/data-meta.json') != ''"
         env:
           REFRESH_OUTCOME: ${{ steps.refresh.outcome }}
         run: |
-          if [ "$REFRESH_OUTCOME" != "success" ]; then
-            echo "::warning::Upstream refresh failed. The committed snapshot and its verification timestamp are unchanged. See the refresh step for the HTTP response."
-          fi
           node --input-type=module <<'NODE'
           import { readFileSync, appendFileSync } from 'node:fs';
           const meta = JSON.parse(readFileSync('src/data/data-meta.json', 'utf8'));
           appendFileSync(process.env.GITHUB_STEP_SUMMARY,
-            `### Story data\n\nRefresh: **${process.env.REFRESH_OUTCOME}**\n\n` +
-            `Last fully verified: ${meta.updatedAt}\n\n` +
-            `Stories: ${meta.totalCount}; latest release: ${meta.latestOpenDt}\n`);
+            `### 회차 데이터\n\n수집 결과 **${process.env.REFRESH_OUTCOME}**\n\n` +
+            `마지막 전체 확인 ${meta.updatedAt}\n\n` +
+            `총 ${meta.totalCount}편 · 최신 공개일 ${meta.latestOpenDt}\n`);
           NODE
 
-      - name: Build (static export)
+      - name: Pages 정적 빌드
         env:
           NEXT_PUBLIC_BASE_PATH: /TR-STORY
           NEXT_PUBLIC_SITE_URL: https://tr-story.vercel.app
           NEXT_PUBLIC_LEGACY_SITE: "true"
         run: npm run build
 
-      - uses: actions/configure-pages@v5
-
       - uses: actions/upload-pages-artifact@v3
         with:
           path: ./out
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'push'
+        with:
+          name: verified-stories
+          path: |
+            src/data/stories.json
+            src/data/data-meta.json
+          if-no-files-found: error
+          retention-days: 1
 
-  deploy:
+  # 쓰기 권한은 외부 API나 프로젝트 코드를 실행하지 않는 작업에만 부여한다.
+  record:
     needs: build
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: verified-stories
+          path: src/data
+      - name: Pages 빌드에 사용한 두 파일을 Vercel 운영 브랜치에 기록
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -- src/data/stories.json src/data/data-meta.json
+          if ! git diff --cached --quiet; then
+            git commit -m "data: refresh verified stories"
+          fi
+          # 수집 도중 main이 변경됐으면 강제 덮어쓰기 없이 실패한다.
+          git push origin HEAD:refs/heads/main
+          echo "배포 스냅샷 커밋 $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
+
+  # 기본 토큰의 push는 새 Actions 실행을 만들지 않으므로 이 실행에서 배포한다.
+  deploy:
+    needs: [build, record]
+    if: >-
+      !cancelled() && needs.build.result == 'success' &&
+      (github.event_name == 'push' || needs.record.result == 'success')
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - uses: actions/configure-pages@v5
       - id: deployment
         uses: actions/deploy-pages@v4

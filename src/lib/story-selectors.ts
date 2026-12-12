@@ -1,7 +1,8 @@
 import type { StoryEntry } from "./db";
+import { parseHashTags } from "./format";
 import { PROGRESS } from "./progress";
-import { seriesLabel, SERIES_REPRESENTATIVE_ID } from "./series";
-import type { StoryDetail, StoryListItem } from "./types";
+import { compareEpisodes, normalizeStoryText, seriesForStory, seriesLabel, type StorySeries } from "./series";
+import type { StoryListItem } from "./types";
 
 export type SortOrder = "desc" | "asc";
 
@@ -11,13 +12,14 @@ export interface YearGroup {
 }
 
 export interface SeriesCardData {
+  id: string;
   label: string;
   count: number;
   totalCount: number;
   readCount: number;
   latestDt: string;
-  latestThumbnail: string;
-  sampleStory: StoryListItem;
+  representative: StoryListItem;
+  matches: StoryListItem[];
 }
 
 export interface TimedStory {
@@ -36,7 +38,8 @@ function rankYearLabel(label: string): [number, string] {
   return [1, label];
 }
 
-export function groupByYear(stories: StoryListItem[]): YearGroup[] {
+export function groupByYear(stories: StoryListItem[], sort: SortOrder = "desc"): YearGroup[] {
+  const direction = sort === "asc" ? 1 : -1;
   const map = new Map<string, StoryListItem[]>();
   for (const s of stories) {
     const arr = map.get(s.openYear) ?? [];
@@ -46,13 +49,13 @@ export function groupByYear(stories: StoryListItem[]): YearGroup[] {
   return [...map.entries()]
     .map(([label, items]) => ({
       label,
-      items: items.slice().sort((a, b) => b.openDt.localeCompare(a.openDt)),
+      items: items.sort((a, b) => direction * compareEpisodes(a, b)),
     }))
     .sort((a, b) => {
       const [ra, ka] = rankYearLabel(a.label);
       const [rb, kb] = rankYearLabel(b.label);
       if (ra !== rb) return ra - rb;
-      if (ra === 0) return kb.localeCompare(ka);
+      if (ra === 0) return direction * ka.localeCompare(kb);
       return ka.localeCompare(kb);
     });
 }
@@ -107,6 +110,16 @@ export function getSeriesChoices(stories: StoryListItem[]): string[] {
     .map(([label]) => label);
 }
 
+function canContinue(
+  story: StoryListItem,
+  progress: Map<number, number>,
+  readIds: Set<number>
+): boolean {
+  const fraction = progress.get(story.id) ?? 0;
+  return story.hasImages && !readIds.has(story.id)
+    && fraction > PROGRESS.NOISE_FLOOR && fraction < PROGRESS.CONTINUE_MAX;
+}
+
 export function filterStories({
   stories,
   yearFilter,
@@ -140,21 +153,19 @@ export function filterStories({
     list = list.filter((s) => seriesLabel(s) === seriesFilter);
   }
   if (query.trim()) {
-    const key = query.trim().toLowerCase();
-    list = list.filter(
-      (s) =>
-        s.subject.toLowerCase().includes(key) ||
-        s.hashTagSubject.toLowerCase().includes(key)
+    const key = normalizeStoryText(query).replace(/^#/, "");
+    if (!key) return [];
+    list = list.filter((s) =>
+      normalizeStoryText(s.subject).includes(key) ||
+      normalizeStoryText(seriesLabel(s) ?? "").includes(key) ||
+      parseHashTags(s.hashTagSubject).some((tag) => normalizeStoryText(tag).includes(key))
     );
   }
   if (unreadOnly && ready) {
     list = list.filter((s) => !readIds.has(s.id));
   }
   if (continueOnly && ready) {
-    list = list.filter((s) => {
-      const p = progress.get(s.id) ?? 0;
-      return p > PROGRESS.NOISE_FLOOR && p < PROGRESS.CONTINUE_MAX;
-    });
+    list = list.filter((s) => canContinue(s, progress, readIds));
   }
   if (bookmarkOnly && ready) {
     list = list.filter((s) => bookmarkIds.has(s.id));
@@ -166,15 +177,38 @@ export function getContinueReading(
   stories: StoryListItem[],
   progress: Map<number, number>,
   lastReadAt: Map<number, number>,
-  limit: number
+  limit: number,
+  readIds: Set<number>
 ): StoryListItem[] {
   return stories
-    .filter((s) => {
-      const p = progress.get(s.id) ?? 0;
-      return p > PROGRESS.NOISE_FLOOR && p < PROGRESS.CONTINUE_MAX;
-    })
-    .sort((a, b) => (lastReadAt.get(b.id) ?? 0) - (lastReadAt.get(a.id) ?? 0) || b.openDt.localeCompare(a.openDt))
+    .filter((s) => canContinue(s, progress, readIds))
+    .sort((a, b) => (lastReadAt.get(b.id) ?? 0) - (lastReadAt.get(a.id) ?? 0) || compareEpisodes(b, a))
     .slice(0, limit);
+}
+
+export function getSeriesReadingAction(
+  ordered: StoryListItem[],
+  readIds: Set<number>,
+  progress: Map<number, number>,
+  lastReadAt: Map<number, number>
+): { kind: "first" | "resume" | "next"; story: StoryListItem } | null {
+  const playable = ordered.filter((story) => story.hasImages);
+  const first = playable[0];
+  if (!first) return null;
+
+  const resume = getContinueReading(playable, progress, lastReadAt, 1, readIds)[0];
+  // Iterating in episode order makes the last completed episode win ties for older records.
+  const completed = playable.reduce<StoryListItem | undefined>((latest, story) => {
+    if (!readIds.has(story.id)) return latest;
+    return !latest || (lastReadAt.get(story.id) ?? 0) >= (lastReadAt.get(latest.id) ?? 0) ? story : latest;
+  }, undefined);
+
+  if (resume && (!completed || (lastReadAt.get(resume.id) ?? 0) >= (lastReadAt.get(completed.id) ?? 0))) {
+    return { kind: "resume", story: resume };
+  }
+  const next = completed && playable.slice(playable.indexOf(completed) + 1).find((story) => !readIds.has(story.id));
+  if (next) return { kind: "next", story: next };
+  return resume ? { kind: "resume", story: resume } : { kind: "first", story: first };
 }
 
 function isSentinelSeries(label: string): boolean {
@@ -182,45 +216,24 @@ function isSentinelSeries(label: string): boolean {
 }
 
 export function getSeriesCards({
-  filtered,
-  seriesCounts,
-  seriesReadCounts,
-  sort,
+  series, filtered, readIds, sort,
 }: {
+  series: StorySeries[];
   filtered: StoryListItem[];
-  seriesCounts: Map<string, number>;
-  seriesReadCounts: Map<string, number>;
+  readIds: Set<number>;
   sort: SortOrder;
 }): SeriesCardData[] {
-  const buckets = new Map<string, StoryListItem[]>();
-  for (const s of filtered) {
-    const k = seriesLabel(s) ?? "기타";
-    const arr = buckets.get(k) ?? [];
-    arr.push(s);
-    buckets.set(k, arr);
-  }
-
+  const matchedIds = new Set(filtered.map((story) => story.id));
   const result: SeriesCardData[] = [];
-  for (const [label, items] of buckets) {
-    const sorted = items
-      .slice()
-      .sort((a, b) => b.openDt.localeCompare(a.openDt));
-    const latest = sorted[0];
-    const overrideId = SERIES_REPRESENTATIVE_ID[label];
-    const rep =
-      (overrideId !== undefined && sorted.find((s) => s.id === overrideId)) ||
-      latest;
+  for (const { id, label, episodes, representative } of series) {
+    const matches = episodes.filter((episode) => matchedIds.has(episode.id));
+    if (!matches.length) continue;
     result.push({
-      label,
-      count: sorted.length,
-      // totalCount 와 readCount 는 둘 다 전역(시리즈 전체) 기준으로 맞춘다.
-      // 예전엔 readCount 만 filtered 버킷 기준이라, 연도/검색 필터 시
-      // "2 / 15" 처럼 분자·분모 스코프가 달라 오해를 줬다.
-      totalCount: seriesCounts.get(label) ?? sorted.length,
-      readCount: seriesReadCounts.get(label) ?? 0,
-      latestDt: latest.openDt,
-      latestThumbnail: rep.thumbnail,
-      sampleStory: rep,
+      id, label, representative, matches,
+      count: matches.length,
+      totalCount: episodes.length,
+      readCount: episodes.filter((episode) => readIds.has(episode.id)).length,
+      latestDt: matches.reduce((latest, story) => story.openDt > latest ? story.openDt : latest, ""),
     });
   }
 
@@ -240,19 +253,14 @@ export function groupVisibleStories(
   sort: SortOrder,
   visibleCount: number
 ): YearGroup[] {
-  const slice =
-    sort === "asc"
-      ? filtered.slice().reverse().slice(0, visibleCount)
-      : filtered.slice(0, visibleCount);
-  const groups = groupByYear(slice);
-  if (sort !== "asc") return groups;
-  return groups
-    .slice()
-    .reverse()
-    .map((group) => ({
-      ...group,
-      items: group.items.slice().reverse(),
-    }));
+  // 페이지 경계가 같은 날 공개된 회차 사이에 있어도 전체 순서가 바뀌지 않게 한다.
+  const visible: YearGroup[] = [];
+  for (const { label, items } of groupByYear(filtered, sort)) {
+    if (visibleCount <= 0) break;
+    visible.push({ label, items: items.slice(0, visibleCount) });
+    visibleCount -= items.length;
+  }
+  return visible;
 }
 
 export function getTimedStories(
@@ -317,26 +325,14 @@ export function getSeriesProgress(
 }
 
 export function getStoryNavigation(
-  detail: StoryDetail,
+  detail: StoryListItem,
   list: StoryListItem[]
 ): { siblings: StoryListItem[]; yearLabel: string } {
-  const navPool = list.filter((s) => s.hasImages || s.id === detail.id);
-  const seriesKey = seriesLabel(detail);
-  const seriesSiblings = seriesKey
-    ? navPool
-        .filter((s) => seriesLabel(s) === seriesKey)
-        .slice()
-        .sort((a, b) => a.openDt.localeCompare(b.openDt))
-    : [];
-  const useSeriesNav = seriesSiblings.length >= 2;
-  const siblings = useSeriesNav
-    ? seriesSiblings
-    : navPool
-        .filter((s) => s.openYear === detail.openYear)
-        .slice()
-        .sort((a, b) => a.openDt.localeCompare(b.openDt));
-  return {
-    siblings,
-    yearLabel: useSeriesNav ? seriesKey ?? detail.openYear : detail.openYear,
-  };
+  const series = seriesForStory(detail);
+  const siblings = list
+    .filter((story) => story.id === detail.id || (
+      story.hasImages && series.id !== "기타" && seriesForStory(story).id === series.id
+    ))
+    .sort(compareEpisodes);
+  return { siblings, yearLabel: series.label };
 }

@@ -1,14 +1,13 @@
 /**
- * 빌드 타임 데이터 페치 — tr.rhaon.co.kr/webb 의 list + 모든 detail 을 한
- * 번에 받아 `src/data/stories.json` 으로 굳힌다. GitHub Pages 정적 export
- * 흐름이라 런타임 프록시가 없다.
- *
- * 사용:  npx tsx scripts/fetch-data.ts
- *        또는 npm run fetch-data
+ * npm run fetch-data 로 공식 목록과 전체 상세를 검증한 뒤 스냅샷을 교체한다.
+ * 배포 빌드에서는 저장소에 기록한 스냅샷만 읽는다.
  */
 
-import { mkdirSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import {
+  copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync,
+  renameSync, rmSync, unlinkSync, writeFileSync,
+} from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 const API_BASE = "https://tr.rhaon.co.kr/webb";
@@ -134,7 +133,24 @@ interface OutputStory {
 class SchemaError extends Error {}
 
 function isNonEmptyString(v: unknown): v is string {
-  return typeof v === "string" && v.length > 0;
+  return typeof v === "string" && v.trim().length > 0;
+}
+
+function validateItem(it: UpstreamListYear["itemList"][number] | OutputStory, ids: Set<number>) {
+  if (
+    !Number.isSafeInteger(it.id) || it.id < 1 ||
+    !isNonEmptyString(it.subject) ||
+    (it.category !== 1 && it.category !== 2) ||
+    !isNonEmptyString(it.openDt) || !/^\d{8}$/.test(it.openDt) ||
+    !isNonEmptyString(it.thumbnail) ||
+    typeof it.hashTagSubject !== "string"
+  ) {
+    throw new SchemaError(
+      `list item 형태 이상: ${JSON.stringify(it).slice(0, 160)}`
+    );
+  }
+  if (ids.has(it.id)) throw new SchemaError(`중복 story id: ${it.id}`);
+  ids.add(it.id);
 }
 
 export function validateListResponse(
@@ -142,6 +158,10 @@ export function validateListResponse(
 ): asserts res is UpstreamListResponse {
   if (!res || !Array.isArray(res.list)) {
     throw new SchemaError("list 응답에 result.list 배열이 없음");
+  }
+  // totalCount는 회차 수가 아니라 연도 그룹 수다.
+  if (res.totalCount !== res.list.length) {
+    throw new SchemaError("연도 그룹 수 불일치");
   }
   const ids = new Set<number>();
   for (const g of res.list) {
@@ -151,20 +171,7 @@ export function validateListResponse(
       );
     }
     for (const it of g.itemList) {
-      if (
-        !Number.isInteger(it.id) ||
-        !isNonEmptyString(it.subject) ||
-        typeof it.category !== "number" ||
-        !isNonEmptyString(it.openDt) ||
-        typeof it.thumbnail !== "string" ||
-        typeof it.hashTagSubject !== "string"
-      ) {
-        throw new SchemaError(
-          `list item 형태 이상: ${JSON.stringify(it).slice(0, 160)}`
-        );
-      }
-      if (ids.has(it.id)) throw new SchemaError(`중복 story id: ${it.id}`);
-      ids.add(it.id);
+      validateItem(it, ids);
     }
   }
   if (ids.size === 0) throw new SchemaError("빈 목록 — 기존 스냅샷을 보존합니다.");
@@ -179,13 +186,21 @@ export function validateDetail(
   if (!res || !res.info || !Array.isArray(res.info.itemList)) {
     throw new SchemaError(`detail(${id}) result.info.itemList 없음`);
   }
-  if (res.info.itemList.length === 0) {
+  validatePanels(res.info.itemList, id);
+  return res;
+}
+
+type Panel = OutputStory["images"][number];
+
+function validatePanels(panels: Panel[], id: number, category?: number) {
+  if (!Array.isArray(panels) || panels.length === 0) {
     throw new SchemaError(`detail(${id}) 빈 패널 — 기존 스냅샷을 보존합니다.`);
   }
   // 각 패널은 imageUrl(웹툰) 또는 movieUrl(영상) 중 하나는 반드시 렌더 가능
   // 해야 한다. 영상 패널은 imageUrl·viewOrder 가 null 이므로 그건 허용하되,
   // 둘 다 없는 패널은 계약 위반으로 던진다.
-  for (const it of res.info.itemList) {
+  const orders: number[] = [];
+  for (const it of panels) {
     const hasImage = isNonEmptyString(it.imageUrl);
     const hasMovie = isNonEmptyString(it.movieUrl);
     if (!hasImage && !hasMovie) {
@@ -196,19 +211,86 @@ export function validateDetail(
     if (
       !(it.imageUrl === null || typeof it.imageUrl === "string") ||
       !(it.movieUrl === null || typeof it.movieUrl === "string") ||
-      !(it.viewOrder === null || (typeof it.viewOrder === "number" && Number.isFinite(it.viewOrder)))
+      (category === 1 && !hasImage) || (category === 2 && !hasMovie) ||
+      (hasImage ? !Number.isSafeInteger(it.viewOrder) : it.viewOrder !== null)
     ) {
       throw new SchemaError(`detail(${id}) 패널 필드 형태 이상`);
     }
+    if (it.viewOrder !== null) orders.push(it.viewOrder);
   }
-  return res;
+  orders.sort((a, b) => a - b);
+  // 62번 원본은 1, 3, 4, 5, 6으로 공개됐다. 2번이 복원되면 연속 순번도 허용한다.
+  const skipSecond = id === 62 && orders[1] === 3;
+  if (orders.some((order, i) => order !== i + 1 + (skipSecond && i > 0 ? 1 : 0))) {
+    throw new SchemaError(`detail(${id}) 패널 순번 중복 또는 누락`);
+  }
 }
 
 export function dataDirectory(moduleUrl: string = import.meta.url): string {
   return fileURLToPath(new URL("../src/data/", moduleUrl));
 }
 
-export async function main() {
+function latestDate(stories: OutputStory[]) {
+  return stories.map((story) => story.openDt).sort().at(-1);
+}
+
+// 배포 전 검증에도 동일한 규칙을 적용한다. 외부 요청이나 파일 변경은 없다.
+export function checkSnapshot(dir = dataDirectory()) {
+  const stories: OutputStory[] = JSON.parse(readFileSync(join(dir, "stories.json"), "utf8"));
+  const meta = JSON.parse(readFileSync(join(dir, "data-meta.json"), "utf8"));
+  if (!Array.isArray(stories) || !stories.length) throw new SchemaError("빈 스냅샷");
+  const ids = new Set<number>();
+  for (const story of stories) {
+    validateItem(story, ids);
+    if (!isNonEmptyString(story.openYear)) throw new SchemaError(`연도 그룹 누락: ${story.id}`);
+    validatePanels(story.images, story.id, story.category);
+  }
+  if (
+    meta.totalCount !== stories.length || meta.latestOpenDt !== latestDate(stories) ||
+    !isNonEmptyString(meta.updatedAt) || !Number.isFinite(Date.parse(meta.updatedAt))
+  ) {
+    throw new SchemaError("회차 데이터와 메타데이터 불일치");
+  }
+  return meta;
+}
+
+function saveSnapshot(dir: string, stories: OutputStory[]) {
+  mkdirSync(dir, { recursive: true });
+  const data = join(dir, "stories.json");
+  const meta = join(dir, "data-meta.json");
+  const stage = mkdtempSync(join(dir, ".refresh-"));
+  const backup = join(stage, "original.json");
+  const stagedData = join(stage, "stories.json");
+  const stagedMeta = join(stage, "data-meta.json");
+  let keepBackup = false;
+  try {
+    writeFileSync(stagedData, JSON.stringify(stories, null, 2));
+    writeFileSync(stagedMeta, JSON.stringify({
+      updatedAt: new Date().toISOString(),
+      totalCount: stories.length,
+      latestOpenDt: latestDate(stories),
+    }, null, 2) + "\n");
+    checkSnapshot(stage);
+
+    // 같은 파일 시스템에서 교체한다. 두 번째 rename 실패 시 첫 파일을 되돌린다.
+    if (existsSync(data)) copyFileSync(data, backup);
+    renameSync(stagedData, data);
+    try {
+      renameSync(stagedMeta, meta);
+    } catch (error) {
+      keepBackup = true;
+      if (existsSync(backup)) renameSync(backup, data);
+      else unlinkSync(data);
+      keepBackup = false;
+      throw error;
+    }
+  } finally {
+    if (!keepBackup) rmSync(stage, { recursive: true, force: true });
+    else console.error(`복구 실패. 임시 파일 확인 필요: ${stage}`);
+  }
+}
+
+export async function main(dir = dataDirectory()) {
   console.log("📚 Fetching stories…");
   const list = await upstream<UpstreamListResponse>(
     "/trlibrary/trstory/list"
@@ -226,6 +308,17 @@ export async function main() {
       items.push({ item: it, openYear: g.openYear });
     }
   }
+  const outPath = join(dir, "stories.json");
+  const previousCounts = new Map<number, number>();
+  if (existsSync(outPath)) {
+    const previous: OutputStory[] = JSON.parse(readFileSync(outPath, "utf8"));
+    const uniqueIds = new Set(items.map(({ item }) => item.id));
+    const missing = previous.filter((story) => !uniqueIds.has(story.id));
+    if (missing.length) {
+      throw new Error(`기존 회차 누락: ${missing.map((story) => story.id).join(", ")}`);
+    }
+    for (const story of previous) previousCounts.set(story.id, story.images.length);
+  }
   console.log(`  found ${items.length} stories; fetching details…`);
 
   const out: OutputStory[] = [];
@@ -239,6 +332,11 @@ export async function main() {
     );
     if (!detail) throw new Error(`detail(${item.id}) 수집 실패 — 기존 스냅샷을 보존합니다.`);
     const validDetail = validateDetail(detail, item.id);
+    const count = validDetail.info.itemList.length;
+    const previousCount = previousCounts.get(item.id) ?? 0;
+    if (count < previousCount) {
+      throw new SchemaError(`detail(${item.id}) 패널 감소: ${previousCount} → ${count}`);
+    }
     const images = validDetail.info.itemList
       .slice()
       .sort((a, b) => (a.viewOrder ?? 0) - (b.viewOrder ?? 0))
@@ -260,30 +358,17 @@ export async function main() {
   }
   process.stdout.write("\n");
 
-  const outPath = join(dataDirectory(), "stories.json");
-  mkdirSync(dirname(outPath), { recursive: true });
-  writeFileSync(outPath, JSON.stringify(out, null, 2));
-  console.log(`✅ Wrote ${out.length} stories → ${outPath}`);
-
-  // 데이터 갱신 시각 / 총 편수 메타. 사이트가 이걸 읽어 푸터에 노출하므로
-  // 사용자가 수동 갱신 흐름이 중단됐는지 한 눈에 확인 가능.
-  const metaPath = join(dataDirectory(), "data-meta.json");
-  const latestOpenDt = out
-    .map((s) => s.openDt)
-    .sort()
-    .reverse()[0];
-  const meta = {
-    updatedAt: new Date().toISOString(),
-    totalCount: out.length,
-    latestOpenDt: latestOpenDt ?? null,
-  };
-  writeFileSync(metaPath, JSON.stringify(meta, null, 2) + "\n");
-  console.log(`✅ Wrote meta → ${metaPath}`);
+  saveSnapshot(dir, out);
+  console.log(`전체 ${out.length}편 및 확인 시각 저장 완료`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  main().catch((err) => {
-    console.error("Fatal:", err);
-    process.exitCode = 1;
-  });
+  if (process.argv[2] === "--check") {
+    console.log(checkSnapshot());
+  } else {
+    main().catch((err) => {
+      console.error("Fatal:", err);
+      process.exitCode = 1;
+    });
+  }
 }

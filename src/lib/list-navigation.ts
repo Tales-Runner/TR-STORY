@@ -17,7 +17,7 @@ export function parseHomeFilters(search: string): HomeFilters {
     series,
     status: status === "continue" || status === "unread" || status === "bookmark" ? status : "all",
     sort: params.get("sort") === "asc" || (!params.has("sort") && series !== "all") ? "asc" : "desc",
-    view: params.get("view") === "episode" || series !== "all" ? "episode" : "series",
+    view: params.get("view") === "episode" || (!params.has("view") && series !== "all") ? "episode" : "series",
   };
 }
 
@@ -28,12 +28,14 @@ export function homeQuery(filters: HomeFilters): string {
   if (filters.series !== "all") params.set("series", filters.series);
   if (filters.status !== "all") params.set("status", filters.status);
   if (filters.sort !== "desc" || filters.series !== "all") params.set("sort", filters.sort);
-  if (filters.view !== "series") params.set("view", filters.view);
+  if (filters.view !== "series" || filters.series !== "all") params.set("view", filters.view);
   const query = params.toString();
   return query ? `?${query}` : "";
 }
 
 const RETURN_KEY = "tr-story-list-return";
+// 새 탭이나 주소창에서 직접 연 회차에는 이전 탐색의 목록을 연결하지 않는다.
+let listOpenedHere = false;
 export interface ListReturn { href: string; scrollY: number; visibleCount: number }
 
 export function localListPath(href: string, basePath: string): string | null {
@@ -48,6 +50,8 @@ export function localListPath(href: string, basePath: string): string | null {
 
 export function readListReturn(): ListReturn | null {
   try {
+    const navigation = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+    if (!listOpenedHere && navigation?.type === "navigate") return null;
     const value = JSON.parse(sessionStorage.getItem(RETURN_KEY) ?? "null");
     if (!value || typeof value.href !== "string" ||
       !localListPath(value.href, process.env.NEXT_PUBLIC_BASE_PATH ?? "") ||
@@ -58,6 +62,7 @@ export function readListReturn(): ListReturn | null {
 
 export function rememberList(visibleCount = 12) {
   try {
+    listOpenedHere = true;
     sessionStorage.setItem(RETURN_KEY, JSON.stringify({
       href: window.location.pathname + window.location.search,
       scrollY: window.scrollY,

@@ -8,7 +8,7 @@ import {
 import { getStoryNavigation } from "@/lib/story-selectors";
 import { StoryViewer } from "@/components/story-viewer";
 import { siteUrl } from "@/lib/constants";
-import { seriesLabel } from "@/lib/series";
+import { seriesForStory } from "@/lib/series";
 import { seriesPath } from "@/lib/series-pages";
 import { JsonLd } from "@/components/json-ld";
 import { STORY_CATEGORY_LABEL } from "@/lib/types";
@@ -96,12 +96,12 @@ export default async function StoryPage({
       .map((i) => i.imageUrl)
       .filter(Boolean) ?? [];
 
-  const label = seriesLabel(detail) ?? "기타";
+  const { id: seriesId, label } = seriesForStory(detail);
   return (<>
     <JsonLd data={{ "@context": "https://schema.org", "@type": "BreadcrumbList",
       itemListElement: [
         { "@type": "ListItem", position: 1, name: "테런 스토리", item: siteUrl() },
-        { "@type": "ListItem", position: 2, name: label, item: siteUrl(seriesPath(label)) },
+        { "@type": "ListItem", position: 2, name: label, item: siteUrl(seriesPath(seriesId)) },
         { "@type": "ListItem", position: 3, name: detail.subject, item: siteUrl(`/stories/${detail.id}/`) },
       ] }} />
     <StoryViewer

@@ -21,3 +21,16 @@ export function positionScrollTop(container: HTMLElement, position: ReadingPosit
   const rect = panels[position.panel].getBoundingClientRect();
   return container.scrollTop + rect.top - container.getBoundingClientRect().top + position.offset * rect.height;
 }
+
+// 영상에는 패널이 없으므로 스크롤로 진행률이나 시청 완료를 기록하지 않는다.
+export function measureReadingProgress(container: HTMLElement) {
+  const panels = Array.from(container.querySelectorAll<HTMLElement>("[data-panel]"));
+  const last = panels.at(-1);
+  if (!last) return;
+  const position = capturePosition(container);
+  if (!position) return;
+  const completed = last.getBoundingClientRect().bottom <= container.getBoundingClientRect().bottom + 8 &&
+    panels.every((panel) => panel.dataset.loaded === "true");
+  const progress = completed ? 1 : Math.min(0.99, (position.panel + position.offset) / panels.length);
+  return { progress, position, completed };
+}

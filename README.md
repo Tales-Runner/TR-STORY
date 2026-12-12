@@ -1,118 +1,75 @@
 # TR Story
 
-테일즈런너 웹툰/스토리를 **모바일에서 편하게 보기 위한** 비공식 뷰어.
-공식 페이지(`tr.game.onstove.com/archive/trstory`)는 데스크탑
-사이드바·그리드를 그대로 모바일에 욱여넣어 한 손 감상이 어렵다.
-TR Story 는 정렬·메타데이터·색감 등 공식 톤은 유지하면서 UI를
-모바일 풍 하나로 통일했다.
+[테런 스토리](https://tr-story.vercel.app/)는 테일즈런너 공식 웹툰과 영상을 모아 보는 비공식 뷰어다.
 
-라이브: <https://tr-story.vercel.app/>
+## 작품 찾기와 읽기
 
-## Currently implemented
-- **모바일 풍 통일 레이아웃**: `max-w-[480px]` 중앙 정렬. 데스크탑에서도
-  동일 폭으로 표시되고 양쪽은 다크 거터.
-- **세로 스크롤 웹툰 뷰어**: 다크 풀스크린, 탭으로 토글되는 상·하단 바,
-  스크롤 시 2.5초 자동 숨김.
-- **읽기 진행률 자동 저장 (IndexedDB)**: 다시 들어가면 "이어서 읽는 중"
-  토스트와 함께 마지막 패널 위치로 복원. 마지막 패널 끝에서 자동 "읽음 기록" 마킹
-  (자동, 히스토리 용).
-- **수동 책갈피 / 즐겨찾기 + 진행률 인디케이터**: 메인 카드 우측 책갈피
-  · 즐겨찾기 버튼,
-  카드 하단 2px 보라 프로그레스 바.
-- **회차 바텀시트**: 같은 연도의 회차 목록을 시트로 즉시 이동. 현재
-  회차 보라 강조, 읽음 회차 ✓ 표시.
-- **필터 + 검색**: 전체 / 웹툰 / 영상 + 안 읽음만 + 연도 chip,
-  제목·태그 디바운스 검색.
-- **밝기/확대 조절**: 50%–150% 슬라이더(`localStorage` 저장),
-  1× / 1.2× / 1.5× 줌 토글.
-- **스와이프·키보드 회차 이동**: 좌우 스와이프, ←/→ /j/k 키.
-- **데이터**: 빌드 타임에 `tr.rhaon.co.kr/webb` 의 list + 모든 detail 을
-  한 번에 페치하여 `src/data/stories.json` 으로 굳힌 뒤 모든 회차
-  페이지를 정적 생성. GitHub Pages 정적 호스팅 + Actions push trigger
-  로 운영. Vercel / Functions 런타임 의존 없음.
-- 정렬은 공식 페이지 방식 그대로(연도 그룹 + 최신순). 비-연도 그룹
-  ("캐릭터 스토리" 등)은 맨 뒤로.
-
-## Planned
-- PWA 설치 + 오프라인 캐시(읽은 회차만).
-- 진행률 데이터 export/import (IndexedDB JSON).
-- 시리즈 묶음 보기 (예: "테일즈 아틀리에" 시리즈 한 화면).
-
-## Design intent
-- 공식 라이브러리는 *데스크탑* 디자인을 모바일에서 그대로 보여주는데,
-  실제 사용자는 출퇴근·잠자기 전 휴대폰으로 한 손 감상이 대부분이다.
-- 그래서 사이드바 230px, 카드 그리드 3열 같은 데스크탑 관성은 모두
-  버리고, 한 손 엄지 범위 안에서 끝나는 흐름으로 재설계했다.
-- 다만 색 팔레트·"웹툰" 보라 배지·연도 헤딩·Pretendard 등 *시각적
-  연속성* 은 유지해서, 공식에서 넘어온 사용자가 이질감을 느끼지 않도록
-  했다.
-- IndexedDB 읽기 진행률은 네이버 / 카카오 웹툰의 관례를 차용했다 —
-  이 컨텐츠는 호흡이 길고 회차가 많아 "어디까지 봤더라" 가 핵심이다.
-
-## Non-goals
-- 캐릭터·맵·코스튬·확률 정보 등 tr-archive 의 나머지 도메인은 다루지
-  않는다 (`tr-archive` 가 별도로 존재).
-- 회원·계정·소셜 기능 없음. 진행률은 *기기 로컬* 에만 남는다.
-- 원본 이미지 호스팅 대체 아님 — 모든 미디어는 `trimage.rhaon.co.kr`
-  로 직접 링크한다.
-- 데스크탑 전용 와이드 레이아웃 없음 — 의도된 단일 풍.
-
-## Redacted
-- 외부 인물·계정·내부 사례는 본 저장소에서 다루지 않는다.
+- 홈에서 시리즈와 회차 목록을 전환한다. 작품명, 회차명이나 태그를 검색하면 일치하는 회차로 바로 이동할 수 있다.
+- 시리즈 주소와 대표 회차는 `src/lib/series.ts`의 `SERIES_CATALOG`에 고정한다. 검색이나 필터로 일부 회차만 남아도 표지는 유지한다.
+- 첫 화와 다음 화는 같은 시리즈에서 찾는다. 공개일이 같은 기존 회차는 `sameDayOrder`로 순서를 지정한다.
+- 읽던 위치와 완료 여부는 브라우저에 저장한다. 영상은 직접 시청 완료로 표시할 수 있다. ‘내 기록’에서 JSON 파일로 백업하고 다른 브라우저의 기록과 합칠 수 있다.
 
 ## 기술 스택
-- Next.js 16 (App Router) / React 19 / Tailwind CSS 4
-- TypeScript 5, Pretendard Variable
+
+Next.js 16 정적 내보내기, React 19, TypeScript 5, Tailwind CSS 4를 사용한다. Paperlogy 글꼴은 사이트와 함께 배포한다.
 
 ## 로컬 개발
+
 ```bash
-npm install
-npm run fetch-data   # tr.rhaon.co.kr 에서 198편 list+detail 굳히기 (1회)
+npm ci
 npm run dev
 ```
-기본 `http://localhost:3000`. `stories.json` 이 이미 커밋되어 있으니
-`fetch-data` 는 갱신이 필요할 때만 다시 돌리면 된다.
 
-빌드 검증:
+기본 주소는 `http://localhost:3000`이다. 저장소에 스냅샷이 있어 개발과 빌드에
+공식 API 접속이 필요하지 않다.
+
 ```bash
-npm run typecheck && npm run lint && npm test && npm run build
-# out/ 에 정적 export 결과물
+npm run check:data   # 두 JSON의 일관성만 검사
+npm run verify       # 데이터 검사, 타입 검사, 린트, 테스트
+npm run build        # out/에 정적 페이지 생성
 ```
 
-## 배포 (GitHub Pages)
-`.github/workflows/deploy.yml` 이 다음 두 가지 트리거로 동작한다:
-- **push** to `main` — 코드 / 데이터 변경 시 즉시 배포.
-- **workflow_dispatch** — Actions 탭에서 수동 trigger (페치 재시도용).
+## 배포 및 데이터 갱신
 
-push 빌드에서는 `npm run fetch-data` 를 **best-effort** 로 시도하고,
-실패하면 커밋된 `src/data/stories.json` 스냅샷으로 빌드를 진행한다.
-반면 `workflow_dispatch` 수동 갱신에서는 수집 실패 시 작업도 실패시켜
-갱신 성공으로 오해하지 않게 한다. 두 경우 모두 Actions Summary 에
-수집 결과·마지막 전체 검증 시각·편수·최신 회차 날짜를 기록한다. 그 다음
-`NEXT_PUBLIC_BASE_PATH=/TR-STORY` 로 `output: "export"` 빌드,
-`out/` 을 `actions/deploy-pages` 가 GitHub Pages 에 올린다.
+운영 사이트는 Vercel의 Git 연동으로 `main`을 배포한다. GitHub Pages는
+`.github/workflows/deploy.yml`에서 `/TR-STORY` 경로와 기존 주소용 설정으로 빌드한다.
+Pages 워크플로에서는 빌드 전에 `npm run verify`로 스냅샷과 코드를 검사한다.
+Vercel CLI로 직접 배포할 때에는 해당 커밋의 깨끗한 체크아웃을 사용한다.
+`.vercelignore`는 `out`, `.next`, `node_modules`, 환경 파일과 빌드 캐시를 제외한다.
 
-저장소 설정에서 **Settings → Pages → Source: GitHub Actions** 만 한 번
-켜주면 된다.
+- **main 푸시** 시 커밋된 데이터로 두 사이트를 빌드한다. 배포 도중 공식 API를 호출하지 않는다.
+- **매주 목요일 10시 17분(한국 시간)** 또는 Actions의 **Run workflow**에서
+  `main`을 선택해 실행하면 공식 목록과 전체 상세를 수집한다. 검증과 Pages 빌드에
+  성공한 경우에만 별도 작업이 두 JSON을 `main`에 기록한다.
+  기본 `GITHUB_TOKEN`으로 만든 푸시는 새 Actions 실행을 시작하지 않으므로
+  같은 실행에서 이미 빌드한 Pages 결과물을 배포한다.
+- 저장소의 Pages 소스를 **GitHub Actions**로 지정하고, 갱신 작업이
+  `contents: write`로 `main`에 푸시할 수 있어야 한다. 브랜치 보호 규칙이나
+  동시 변경으로 푸시가 거절되면 해당 Pages 배포도 중단한다. Vercel Git 배포 상태는
+  해당 커밋의 Vercel 검사에서 별도로 확인한다.
 
-### 데이터 갱신과 실패 진단
-현재 예약 실행(cron)은 없다. push 또는 수동 실행이 없으면 새 회차를
-확인하지 않는다. 로컬 갱신 방법:
+### 실패 진단 및 로컬 갱신
+
+수집·저장·검증에 실패하면 작업은 실패하고 새 스냅샷을 배포하지 않는다.
+Actions 요약에서 수집 결과와 마지막 확인 시각을 확인할 수 있다.
+이전 GitHub Actions 실행에서 공식 API가 HTTP 403을 반환한 적이 있다.
+로그의 HTTP 상태와 응답 일부를 확인하고, 필요한 경우 공식 API에 접근 가능한
+로컬 환경에서 다음 순서로 갱신한다.
 
 ```bash
-npm run fetch-data
-git commit -am "data: refresh stories"
+npm run fetch-data && npm run verify
+git diff --stat -- src/data/stories.json src/data/data-meta.json
+git add -- src/data/stories.json src/data/data-meta.json
+git commit -m "data: refresh verified stories" -- src/data/stories.json src/data/data-meta.json
 git push
 ```
-push 가 곧 배포 트리거이므로 별도 작업 없이 사이트에 반영된다.
 
-`fetch-data` 는 전체 목록과 모든 상세를 검증한 뒤 두 JSON 을 저장한다.
-빈 목록·중복 ID·상세 수집 실패·잘못된 패널은 실패로 처리하며, 수집에
-실패하면 기존 스냅샷과 확인 시각을 보존한다. 요청별 제한 시간은 20초,
-재시도는 최대 2회다. Windows/공백/한글 경로도 파일 URL 변환으로 처리한다.
-`updatedAt` 은 **공식 데이터를 마지막으로 전체 확인한 시각**이고,
-`latestOpenDt` 는 **최신 회차 공개일**이다. 새 회차가 없어도 확인 시각은 바뀐다.
-
+목록이 비었거나 기존 회차가 사라진 경우, 상세 조회 실패, 패널 수 감소,
+순번 중복이나 공백을 발견하면 갱신을 중지한다. 영상의 빈 순번과 62번 회차의
+기존 2번 공백은 허용한다. 요청별 제한 시간은 20초이며 최대 두 번 재시도한다.
+두 파일을 임시 폴더에 먼저 쓰고 검사한다. 메타데이터 교체 실패 시 기존 회차 파일을 복원한다.
+`updatedAt`은 마지막 전체 확인 시각이므로 새 회차가 없어도 바뀐다.
+`latestOpenDt`는 최신 회차 공개일이다.
 
 ## 면책
 - 본 프로젝트는 **비공식 미러** 이며, 모든 콘텐츠 권리는 RHAON
@@ -124,15 +81,21 @@ push 가 곧 배포 트리거이므로 별도 작업 없이 사이트에 반영�
 ## 개인정보 / 데이터 처리
 사이트 사용자에게는 다음을 고지한다 (전체 안내문은 `/privacy` 페이지).
 - **사용자 계정 없음** — 로그인 / 회원가입 기능이 존재하지 않는다.
-- **분석 · 광고 · 쿠키 없음** — Google Analytics, Vercel Analytics 등
-  어떠한 분석 스크립트도 삽입되어 있지 않다. 사이트가 직접 쿠키를
-  설정하지 않는다.
-- **서버 측 로그 없음** — GitHub Pages 정적 파일만 서빙되며 별도
-  application 서버가 없다.
+- **방문 통계와 성능 측정**은 운영 사이트에서 Vercel Web Analytics와
+  Speed Insights를 사용한다. 읽기 기록과 ‘내 기록’ 페이지는 측정에서 제외한다.
+- **정적 호스팅**을 사용하며 호스팅·이미지 제공자는 요청 처리에 필요한 접속 정보를 받을 수 있다.
 - **모든 사용자 기록 (책갈피 · 즐겨찾기 · 읽음 · 진행률) 은 사용자 본인의 브라우저
   IndexedDB 와 localStorage 에만 저장**되며 외부로 전송되지 않는다.
   운영자도 이를 조회할 수 없다.
-- **제3자 fetch**: trimage.rhaon.co.kr (이미지), cdn.jsdelivr.net (폰트),
-  tr.game.onstove.com (공식 댓글 외부 링크) 도메인으로 브라우저가 직접
-  요청을 보낸다. 일반적인 HTTP 헤더(IP, User-Agent) 가 해당 제3자
-  서버에 도달할 수 있으며 그 부분은 각 서비스 정책을 따른다.
+- **외부 콘텐츠**는 이미지 호스트 `trimage.rhaon.co.kr`와 영상 플레이어 `www.youtube-nocookie.com`에서 불러온다. 공식 라이브러리 링크는 `tr.game.onstove.com`으로 연결된다.
+
+### Vercel CLI 배포 원본 확인
+
+로컬 빌드 결과는 `.vercelignore`로 제외한다. CLI로 운영 빌드를 올릴 때는 먼저 도메인 연결을 보류하고, 이번 배포의 ID로 원본 파일을 검사한다.
+
+```sh
+vercel deploy --prod --skip-domain
+vercel api "/v6/deployments/$DEPLOYMENT_ID/files" | npm run check:upload
+```
+
+빌드가 준비되고 원본 검사까지 통과하면 해당 배포를 운영 도메인에 연결한다.

@@ -1,8 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import type { RefObject } from "react";
 import type { StoryDetail, StoryListItem } from "@/lib/types";
 import { formatDate, isSafeImageUrl, youtubeId } from "@/lib/format";
+import { episodeTitleInSeries } from "@/lib/series";
 import { WebtoonImage } from "./webtoon-image";
 
 export function ViewerTopBar({
@@ -119,7 +121,17 @@ export function ViewerTopBar({
   );
 }
 
-export function ViewerMedia({ story, restoreThrough = -1 }: { story: StoryDetail; restoreThrough?: number }) {
+export function ViewerMedia({
+  story,
+  isRead,
+  onMarkRead,
+  restoreThrough = -1,
+}: {
+  story: StoryDetail;
+  isRead: boolean;
+  onMarkRead: () => void;
+  restoreThrough?: number;
+}) {
   const hasVideo = story.images.some((img) => img.movieUrl);
   const videoUrl = story.images.find((img) => img.movieUrl)?.movieUrl;
   const vid = videoUrl ? youtubeId(videoUrl.trim()) : null;
@@ -136,6 +148,14 @@ export function ViewerMedia({ story, restoreThrough = -1 }: { story: StoryDetail
             allowFullScreen
           />
         </div>
+        <button
+          type="button"
+          disabled={isRead}
+          onClick={onMarkRead}
+          className="mt-3 min-h-11 rounded-lg border border-white/30 px-4 text-sm text-white disabled:border-transparent disabled:text-white/60"
+        >
+          {isRead ? "시청 완료됨" : "시청 완료로 표시"}
+        </button>
       </div>
     );
   }
@@ -159,49 +179,46 @@ export function ViewerMedia({ story, restoreThrough = -1 }: { story: StoryDetail
 
 export function ViewerEndCta({
   storyId,
-  hasNext,
-  nextSubject,
+  next,
   isRead,
-  onNext,
-  onClose,
+  seriesHref,
+  seriesName,
 }: {
   storyId: number;
-  hasNext: boolean;
-  nextSubject?: string;
+  next: StoryListItem | null;
   isRead: boolean;
-  onNext: () => void;
-  onClose: () => void;
+  seriesHref: string;
+  seriesName: string;
 }) {
   return (
     <div
-      className="py-12 px-4 text-center space-y-4"
+      className="viewer-ending"
       onClick={(e) => e.stopPropagation()}
     >
-      {hasNext ? (
-        <>
-          <p className="text-xs text-white/40">다음 화</p>
-          <button
-            onClick={onNext}
-            className="rounded-xl bg-[var(--color-brand)] px-6 py-3.5 text-sm font-medium text-white hover:bg-[var(--color-brand-strong)] transition-colors"
-          >
-            {nextSubject ?? "다음"} →
-          </button>
-        </>
+      {next ? (
+        <Link href={`/stories/${next.id}/`} prefetch={false} className="ending-next ending-preview">
+          {next.thumbnail && (
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img src={next.thumbnail} width={108} height={61} alt="" loading="lazy" referrerPolicy="no-referrer" />
+          )}
+          <span>
+            <small>다음 회차</small>
+            <strong>{episodeTitleInSeries(next.subject, seriesName)}</strong>
+          </span>
+          <span className="ending-arrow" aria-hidden="true">→</span>
+        </Link>
       ) : (
-        <p className="text-sm text-white/40">마지막 편입니다</p>
+        <p className="text-sm text-white/70">마지막 회차입니다</p>
       )}
       <div className="flex items-center justify-center gap-3 pt-2">
-        <button
-          onClick={onClose}
-          className="rounded-lg bg-white/5 px-5 py-2 text-sm text-white/60 hover:bg-white/10"
-        >
-          목록으로
-        </button>
+        <Link href={seriesHref} prefetch={false} className={next ? "ending-link" : "ending-next px-4"}>
+          {seriesName} 회차 목록
+        </Link>
         <a
           href={`https://tr.game.onstove.com/archive/trstory/${storyId}`}
           target="_blank"
           rel="noreferrer noopener"
-          className="rounded-lg bg-white/5 px-5 py-2 text-sm text-white/60 hover:bg-white/10 inline-flex items-center gap-1.5"
+          className="ending-link inline-flex items-center gap-1.5"
           title="STOVE 공식 페이지의 이 회차에서 댓글 보기"
         >
           공식 댓글
@@ -266,7 +283,6 @@ export function ViewerBottomBar({
           className="w-full flex items-center justify-center gap-2 px-4 py-2 text-xs text-white/50 hover:text-white/80 hover:bg-white/5"
         >
           <span className="truncate">{yearLabel} 회차 목록</span>
-          <span className="text-white/30">·</span>
           <span className="text-[var(--color-brand-soft)]/80 shrink-0">
             {index + 1}/{siblings.length}
           </span>
@@ -313,7 +329,7 @@ export function ViewerBottomBar({
 
 export function ViewerToast({ message }: { message: string }) {
   return (
-    <div className="fixed top-16 left-0 right-0 z-[80] flex justify-center pointer-events-none">
+    <div role="status" className="fixed top-16 left-0 right-0 z-[80] flex justify-center px-4 pointer-events-none">
       <div className="rounded-lg border border-white/10 bg-[#13101f]/95 backdrop-blur-md px-4 py-2 text-sm text-white/85 shadow-lg animate-fade-in">
         {message}
       </div>

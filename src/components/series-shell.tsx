@@ -1,19 +1,57 @@
 "use client";
 
-import { useEffect } from "react";
+import { rememberReadingCover, useReadingEntry } from "@/lib/use-reading-entry";
+
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { StoryListItem } from "@/lib/types";
 import { useReadStatus } from "@/lib/use-read-status";
-import { getContinueReading } from "@/lib/story-selectors";
+import { episodeTitleInSeries } from "@/lib/series";
+import { getSeriesReadingAction, type SortOrder } from "@/lib/story-selectors";
 import { readListReturn, rememberList } from "@/lib/list-navigation";
 import { StoryRow } from "./home-shell-parts";
-import { BottomNav } from "./bottom-nav";
+import { LibraryNav } from "./library-nav";
 
-export function SeriesShell({ label, stories }: { label: string; stories: StoryListItem[] }) {
-  const { readIds, bookmarkIds, favoriteIds, progress, lastReadAt, ready, toggleBookmark, toggleFavorite } = useReadStatus();
+type HistoryNavigationEvent = Event & { navigationType: string; destination: { url: string } };
+
+export function SeriesShell({ label, cover, stories }: { label: string; cover: string; stories: StoryListItem[] }) {
+  const { readIds, bookmarkIds, favoriteIds, progress, lastReadAt, ready, storageError, toggleBookmark, toggleFavorite } = useReadStatus();
+  const coverRef = useRef<HTMLImageElement>(null);
+  const entryRef = useReadingEntry<HTMLDivElement>("series", label);
+  const [sort, setSort] = useState<SortOrder>("asc");
+  const displayed = sort === "asc" ? stories : [...stories].reverse();
   const first = stories.find((story) => story.hasImages);
-  const resume = getContinueReading(stories, progress, lastReadAt, 1)[0];
+  const action = getSeriesReadingAction(stories, readIds, progress, lastReadAt);
+  const readingTarget = action && action.kind !== "first" ? action.story.id : undefined;
   const readCount = stories.filter((story) => readIds.has(story.id)).length;
+
+  useEffect(() => {
+    const readSort = () => setSort(new URLSearchParams(window.location.search).get("sort") === "desc" ? "desc" : "asc");
+    readSort();
+    window.addEventListener("popstate", readSort);
+    return () => window.removeEventListener("popstate", readSort);
+  }, []);
+
+  function changeSort(order: SortOrder) {
+    setSort(order);
+    const url = new URL(window.location.href);
+    if (order === "desc") url.searchParams.set("sort", order);
+    else url.searchParams.delete("sort");
+    window.history.replaceState(null, "", url);
+  }
+
+  useEffect(() => {
+    const home = (process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/";
+    const navigation = (window as Window & { navigation?: EventTarget }).navigation;
+    const rememberOnBack = (event: Event) => {
+      const { navigationType, destination } = event as HistoryNavigationEvent;
+      if (navigationType === "traverse" && new URL(destination.url).pathname === home) {
+        rememberReadingCover(coverRef.current, "/");
+      }
+    };
+    navigation?.addEventListener("navigate", rememberOnBack);
+    return () => navigation?.removeEventListener("navigate", rememberOnBack);
+  }, []);
 
   useEffect(() => {
     if (!ready) return;
@@ -23,45 +61,64 @@ export function SeriesShell({ label, stories }: { label: string; stories: StoryL
     return () => cancelAnimationFrame(frame);
   }, [ready]);
 
-  return <main className="mx-auto max-w-[900px] px-4 pb-28 pt-3 sm:pt-6" onClickCapture={(event) => {
+  return <main className="mx-auto max-w-[900px] px-[18px] pb-12 pt-3 sm:pt-6" onClickCapture={(event) => {
     if ((event.target as Element).closest("a")?.getAttribute("href")?.includes("/stories/")) rememberList(stories.length);
   }}>
-    <header className="mb-6 space-y-3">
-      <Link href="/" className="inline-flex min-h-11 items-center gap-2 text-sm text-[var(--color-text-soft)] underline-offset-4 hover:underline">
-        <span aria-hidden="true">←</span> 전체 시리즈
-      </Link>
-      <h1 className="text-2xl font-bold leading-tight sm:text-3xl">{label}</h1>
-      <div className="flex flex-wrap gap-2">
-        {resume && <Link href={`/stories/${resume.id}/`} prefetch={false}
-          className="rounded-lg bg-[var(--color-brand)] px-4 py-3 text-sm font-semibold text-white">
-          이어 읽기 · {Math.round((progress.get(resume.id) ?? 0) * 100)}%
-        </Link>}
-        {first && <Link href={`/stories/${first.id}/?start=1`} prefetch={false}
-          className="rounded-lg bg-[var(--color-brand-soft)] px-4 py-3 text-sm font-semibold text-[var(--color-brand-strong)]">
-          처음부터 읽기
-        </Link>}
-      </div>
-    </header>
-    <section aria-labelledby="series-episodes">
-      <h2 id="series-episodes" className="flex items-baseline gap-2 border-b border-[var(--color-border)] pb-2 text-base font-semibold">
-        전체 회차
-        <span className="text-sm font-normal tabular-nums text-[var(--color-text-soft)]">
-          {stories.length}편{readCount > 0 && ` · ${readCount}편 읽음`}
-        </span>
-      </h2>
-      <ol className="grid grid-cols-1 gap-x-6 divide-y divide-[var(--color-border)] sm:grid-cols-2 sm:divide-y-0">
-        {stories.map((story) => <li key={story.id}>
-          <StoryRow story={story} read={readIds.has(story.id)} bookmark={bookmarkIds.has(story.id)}
-            favorite={favoriteIds.has(story.id)} progress={progress.get(story.id) ?? 0}
-            seriesLabel={label} seriesRead={readCount} seriesTotal={stories.length} inSeries
-            onToggleBookmark={() => { void toggleBookmark(story.id); }}
-            onToggleFavorite={() => { void toggleFavorite(story.id); }} />
-        </li>)}
-      </ol>
-    </section>
-    <p className="mt-8 text-xs leading-relaxed text-[var(--color-text-soft)]">
-      비공식 뷰어 · 콘텐츠 권리: RHAON Entertainment 및 Blomics
-    </p>
-    <BottomNav />
+    <LibraryNav current="series" onSeriesReturn={() => rememberReadingCover(coverRef.current, "/")} />
+    <div ref={entryRef}>
+      <header className="series-heading">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img ref={coverRef} className="series-art" src={cover} alt="" width={560} height={316} referrerPolicy="no-referrer" />
+        <div className="series-info">
+          <h1>{label}</h1>
+          {readCount > 0 && <p className="series-read-count">{stories.length}편 중 {readCount}편 읽음</p>}
+          {storageError && <p role="alert" className="py-2 text-sm">{storageError}</p>}
+          {!ready && first && <div className="series-actions">
+            <button type="button" disabled className="shelf-primary series-read-action">읽기 기록 확인 중…</button>
+          </div>}
+          {ready && action && (
+            <div className="series-actions">
+              <Link href={`/stories/${action.story.id}/${action.kind === "first" && !storageError ? "?start=1" : ""}`} prefetch={false}
+                className="shelf-primary series-read-action">
+                <span>{action.kind === "first" ? "처음부터 읽기" : action.kind === "resume" ? "이어 읽기" : "다음 회차 읽기"}</span>
+                {action.kind !== "first" && (
+                  <small>
+                    {episodeTitleInSeries(action.story.subject, label)}
+                    {action.kind === "resume" && ` (${Math.round((progress.get(action.story.id) ?? 0) * 100)}%)`}
+                  </small>
+                )}
+                <span aria-hidden="true" className="series-read-arrow">→</span>
+              </Link>
+              {action.kind !== "first" && first && !storageError && <Link href={`/stories/${first.id}/?start=1`} prefetch={false} className="series-restart">
+                처음부터
+              </Link>}
+            </div>
+          )}
+        </div>
+      </header>
+      <section aria-labelledby="series-episodes" className="series-list">
+        <div className="series-list-header">
+          <h2 id="series-episodes">전체 회차 <span>{stories.length}편</span></h2>
+          {stories.length > 1 && (
+            <div className="series-sort" role="group" aria-label="회차 정렬">
+              <button type="button" disabled={!ready} aria-pressed={sort === "asc"} onClick={() => changeSort("asc")}>첫 회부터</button>
+              <button type="button" disabled={!ready} aria-pressed={sort === "desc"} onClick={() => changeSort("desc")}>최신순</button>
+            </div>
+          )}
+        </div>
+        <ol className="series-episodes">
+          {displayed.map((story) => <li key={story.id} data-reading-target={readingTarget === story.id || undefined}>
+            <StoryRow story={story} read={readIds.has(story.id)} bookmark={bookmarkIds.has(story.id)}
+              favorite={favoriteIds.has(story.id)} progress={progress.get(story.id) ?? 0}
+              seriesLabel={label} seriesRead={readCount} seriesTotal={stories.length} inSeries
+              onToggleBookmark={() => { void toggleBookmark(story.id); }}
+              onToggleFavorite={() => { void toggleFavorite(story.id); }} />
+          </li>)}
+        </ol>
+      </section>
+      <p className="mt-8 text-xs leading-relaxed text-[var(--color-text-soft)]">
+        이 비공식 뷰어에 실린 작품의 권리는 RHAON Entertainment와 Blomics에 있습니다.
+      </p>
+    </div>
   </main>;
 }

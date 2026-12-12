@@ -1,78 +1,124 @@
+import { parseHashTags } from "./format";
 import type { StoryListItem } from "./types";
 
-// "웹툰"/"영상" 은 카테고리 표식이라 시리즈 식별에 쓸 수 없고, "OST" 도
-// 같은 의미의 장르 태그 — 언더월드/라라 양쪽에 OST 가 붙어있어 시리즈
-// 키로 잡으면 라라 OST 가 언더월드로 흘러가버림. 실제 시리즈명은 OST 뒤에
-// 따로 붙어있으니 OST 도 generic 으로 처리.
-const GENERIC_TAGS = new Set(["웹툰", "영상", "OST", ""]);
+interface SeriesDefinition {
+  id: string;
+  label: string;
+  tags: string[];
+  representativeId: number;
+}
 
-/**
- * hashTagSubject 토큰 → 표시용 시리즈 라벨 매핑.
- *
- * 데이터 표기와 사용자 친화 표기가 어긋나는 케이스, 그리고 한 시리즈가 여러
- * hashTag 로 흩어진 케이스(예: "테일즈"/"테일즈 시크릿", "OST" 가 언더월드
- * OST)를 한 축으로 합쳐 보여주기 위한 맵. home-shell, my-page-shell,
- * stories/[id] 모두 같은 정의를 써야 시리즈 진행률·prev/next 네비게이션이
- * 일치한다.
- */
-export const SERIES_TAG_TO_LABEL: Record<string, string> = {
-  "테일즈아틀리에": "테일즈 아틀리에",
-  "DashJump": "DashJump",
-  "라스트카오스": "라스트 카오스",
-  "데저트 킹덤": "데저트 킹덤",
-  "도화연가": "도화연가",
-  "바우나비 아일랜드": "바우나비 아일랜드",
-  "차원관리국": "차원관리국",
-  "저승컴퍼니": "저승컴퍼니",
-  "이클립스": "이클립스",
-  "감정의 제도": "감정의 제도",
-  "테일즈 드림": "테일즈 드림",
-  "언더월드": "언더월드",
-  "테일즈 시크릿": "테일즈 시크릿",
-  "테일즈": "테일즈 시크릿",
-  "체이서": "체이서, 그 후 이야기",
-  "이매망량": "이매망량",
-  "테일즈프론티어": "테일즈 프론티어",
-  "하랑": "하랑의 이야기",
-  "라라": "라라의 이야기",
-  "테일즈 아카데미": "라라in 테일즈 아카데미",
-  "카오스제로": "카오스 제로",
-  "시즌1": "시즌1 에필로그",
-  "테런어드벤처": "테런어드벤처",
-  "캐릭터 스토리": "캐릭터 스토리",
-  "카오스 어둠의 날개": "카오스 어둠의 날개",
-  "카오스대반격": "카오스 대반격",
-  "카오스 냉기의 얼음산맥": "카오스 냉기의 얼음산맥",
-  "카오스 새로운 시작": "카오스 새로운 시작",
-  "카오스제너레이션": "카오스 제너레이션",
-};
+// 공개 주소로 사용 중인 ID는 표시 이름이나 원본 태그가 바뀌어도 유지한다.
+export const SERIES_CATALOG: SeriesDefinition[] = [
+  { id: "테일즈-아틀리에", label: "테일즈 아틀리에", tags: ["테일즈아틀리에"], representativeId: 265 },
+  { id: "DashJump", label: "DashJump", tags: ["DashJump"], representativeId: 259 },
+  { id: "라스트-카오스", label: "라스트 카오스", tags: ["라스트카오스"], representativeId: 256 },
+  { id: "데저트-킹덤", label: "데저트 킹덤", tags: ["데저트 킹덤"], representativeId: 69 },
+  { id: "도화연가", label: "도화연가", tags: ["도화연가"], representativeId: 61 },
+  { id: "바우나비-아일랜드", label: "바우나비 아일랜드", tags: ["바우나비 아일랜드"], representativeId: 66 },
+  { id: "차원관리국", label: "차원관리국", tags: ["차원관리국"], representativeId: 75 },
+  { id: "저승컴퍼니", label: "저승컴퍼니", tags: ["저승컴퍼니"], representativeId: 85 },
+  { id: "이클립스", label: "이클립스", tags: ["이클립스"], representativeId: 93 },
+  { id: "감정의-제도", label: "감정의 제도", tags: ["감정의 제도"], representativeId: 107 },
+  { id: "테일즈-드림", label: "테일즈 드림", tags: ["테일즈 드림"], representativeId: 119 },
+  { id: "언더월드", label: "언더월드", tags: ["언더월드"], representativeId: 143 },
+  { id: "테일즈-시크릿", label: "테일즈 시크릿", tags: ["테일즈 시크릿", "테일즈"], representativeId: 156 },
+  { id: "체이서,-그-후-이야기", label: "체이서, 그 후 이야기", tags: ["체이서"], representativeId: 161 },
+  { id: "이매망량", label: "이매망량", tags: ["이매망량"], representativeId: 162 },
+  { id: "테일즈-프론티어", label: "테일즈 프론티어", tags: ["테일즈프론티어"], representativeId: 169 },
+  { id: "하랑의-이야기", label: "하랑의 이야기", tags: ["하랑"], representativeId: 174 },
+  { id: "라라의-이야기", label: "라라의 이야기", tags: ["라라"], representativeId: 173 },
+  { id: "라라in-테일즈-아카데미", label: "라라in 테일즈 아카데미", tags: ["테일즈 아카데미"], representativeId: 175 },
+  { id: "카오스-제로", label: "카오스 제로", tags: ["카오스제로"], representativeId: 182 },
+  { id: "시즌1-에필로그", label: "시즌1 에필로그", tags: ["시즌1"], representativeId: 181 },
+  { id: "테런어드벤처", label: "테런어드벤처", tags: ["테런어드벤처"], representativeId: 191 },
+  { id: "카오스-어둠의-날개", label: "카오스 어둠의 날개", tags: ["카오스 어둠의 날개"], representativeId: 200 },
+  { id: "카오스-대반격", label: "카오스 대반격", tags: ["카오스대반격"], representativeId: 208 },
+  { id: "카오스-냉기의-얼음산맥", label: "카오스 냉기의 얼음산맥", tags: ["카오스 냉기의 얼음산맥"], representativeId: 217 },
+  { id: "카오스-새로운-시작", label: "카오스 새로운 시작", tags: ["카오스 새로운 시작"], representativeId: 222 },
+  { id: "카오스-제너레이션", label: "카오스 제너레이션", tags: ["카오스제너레이션"], representativeId: 229 },
+  { id: "캐릭터-스토리", label: "캐릭터 스토리", tags: ["캐릭터 스토리"], representativeId: 238 },
+];
 
-/**
- * 시리즈 카드의 대표 이미지로 강제 지정할 회차 id 매핑.
- *
- * 기본 동작은 "그 시리즈의 가장 최신 회차 썸네일"을 자동 사용하지만, "캐릭터
- * 스토리"처럼 회차들이 서로 무관한 단편 모음인 시리즈는 최신 회차 한 명을
- * 시리즈 전체의 얼굴로 쓰기 어색함. 대표성 있는 회차 id 를 여기에 박아 둠.
- * (해당 id 가 현재 필터 결과에 없으면 그냥 최신 fallback.)
- */
-export const SERIES_REPRESENTATIVE_ID: Record<string, number> = {
-  "캐릭터 스토리": 238, // 7th 마키
-};
+// 같은 날 공개된 회차는 원제의 화수·상하편 순으로, 번호가 없는 영상은 원본 목록 순으로 둔다.
+// 과거 작품과 라스트 카오스의 ID 방향이 다르므로 날짜나 ID만으로는 순서를 복원할 수 없다.
+const sameDayOrder = new Map([
+  [228, 227, 226, 225, 224, 223, 222, 221, 220, 219, 218], // 카오스 새로운 시작
+  [217, 216, 215, 214, 213, 212, 211, 210, 209], // 카오스 냉기의 얼음산맥
+  [208, 207, 205, 204, 203, 202, 201], // 카오스 대반격
+  [200, 199, 198, 197], // 카오스 어둠의 날개
+  [194, 193], // 테런어드벤처
+  [182, 181, 180], // 카오스 제로, 시즌1 에필로그
+  [177, 176], // 라라의 이야기
+  [174, 173], // 하랑의 이야기, 라라의 이야기
+  [169, 168], // 테일즈 프론티어
+  [160, 159], [158, 157], [156, 155], // 테일즈 시크릿
+  [153, 152, 151], [150, 149], [145, 144], // 언더월드
+  [71, 67], // 바우나비 아일랜드
+  [253, 254, 255, 256], // 라스트 카오스
+].flatMap((ids) => ids.map((id, index) => [id, index] as const)));
 
-export function rawSeriesKey(story: StoryListItem): string | null {
-  // "캐릭터 스토리" 묶음은 hashTag 가 아니라 openYear 로 판단.
-  if (story.openYear === "캐릭터 스토리") return "캐릭터 스토리";
-  for (const t of story.hashTagSubject.split(",")) {
-    const k = t.trim();
-    if (k && !GENERIC_TAGS.has(k)) return k;
-  }
-  return null;
+export function compareEpisodes(a: StoryListItem, b: StoryListItem): number {
+  return a.openDt.localeCompare(b.openDt)
+    || (sameDayOrder.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (sameDayOrder.get(b.id) ?? Number.MAX_SAFE_INTEGER)
+    || a.id - b.id;
+}
+
+export function normalizeStoryText(value: string): string {
+  return value.replace(/[\s:：]/g, "").toLowerCase();
+}
+
+const byTag = new Map(SERIES_CATALOG.flatMap((series) =>
+  series.tags.map((tag) => [tag, series] as const)
+));
+const genericTags = new Set(["웹툰", "영상", "OST", ""]);
+
+export function seriesTagLabel(tag: string) {
+  return byTag.get(tag)?.label ?? tag;
+}
+
+function rawSeriesKey(story: StoryListItem) {
+  if (story.openYear === "캐릭터 스토리") return story.openYear;
+  return parseHashTags(story.hashTagSubject)
+    .find((tag) => !genericTags.has(tag));
 }
 
 export function seriesLabel(story: StoryListItem): string | null {
-  const raw = rawSeriesKey(story);
-  if (!raw) return null;
-  return SERIES_TAG_TO_LABEL[raw] ?? raw;
+  const tag = rawSeriesKey(story);
+  return tag ? seriesTagLabel(tag) : null;
+}
+
+export function seriesForStory(story: StoryListItem) {
+  const tag = rawSeriesKey(story);
+  if (!tag) return { id: "기타", label: "기타", representativeId: null };
+  return byTag.get(tag) ?? { id: "tag-" + encodeURIComponent(tag), label: tag, representativeId: null };
+}
+
+export interface StorySeries {
+  id: string;
+  label: string;
+  episodes: StoryListItem[];
+  representative: StoryListItem;
+}
+
+export function getStorySeries(stories: StoryListItem[]): StorySeries[] {
+  const groups = new Map<string, StorySeries>();
+  for (const story of stories) {
+    const { id, label, representativeId } = seriesForStory(story);
+    const group = groups.get(id);
+    if (!group) {
+      groups.set(id, { id, label, representative: story, episodes: [story] });
+      continue;
+    }
+    group.episodes.push(story);
+    // 신작 등 지정 회차가 없는 경우에도 전체 목록에서 가장 작은 회차 ID를 사용한다.
+    if (story.id === representativeId ||
+        (group.representative.id !== representativeId && story.id < group.representative.id)) {
+      group.representative = story;
+    }
+  }
+  for (const { episodes } of groups.values()) episodes.sort(compareEpisodes);
+  return Array.from(groups.values());
 }
 
 export function episodeTitleInSeries(subject: string, label: string): string {
@@ -81,7 +127,6 @@ export function episodeTitleInSeries(subject: string, label: string): string {
   if (!parts) return subject;
 
   // 원본 제목은 같은 시리즈도 띄어쓰기와 콜론 표기가 다르다.
-  const normalize = (name: string) => name.replace(/[\s:：]/g, "").toLowerCase();
-  if (normalize(parts[1]) !== normalize(label)) return subject;
+  if (normalizeStoryText(parts[1]) !== normalizeStoryText(label)) return subject;
   return parts[2].replace(/\s+[-–—]$/, "").trim() || subject;
 }

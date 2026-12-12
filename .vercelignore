@@ -1,0 +1,20 @@
+# 원본만 전송하고 빌드 결과와 로컬 캐시를 제외한다.
+out
+.next
+dist/
+build/
+coverage/
+node_modules
+.vercel/
+.git/
+.turbo/
+.cache/
+*.tsbuildinfo
+*.log
+.DS_Store
+.env*
+playwright-report/
+test-results/
+src/data/.refresh-*/
+output/
+.playwright-cli/

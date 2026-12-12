@@ -18,10 +18,10 @@ describe("searchable routes across deployment hosts", () => {
 
   it("gives every episode one discoverable series with a unique path", () => {
     const pages = getSeriesPages(stories.map((story) => ({ ...story, hasImages: story.images.length > 0 })));
-    expect(new Set(pages.map(({ label }) => seriesPath(label))).size).toBe(pages.length);
+    expect(new Set(pages.map(({ id }) => seriesPath(id))).size).toBe(pages.length);
     expect(pages.flatMap(({ episodes }) => episodes)).toHaveLength(stories.length);
     for (const page of pages) {
-      expect(decodeURIComponent(seriesPath(page.label))).toBe(`/series/${page.slug}/`);
+      expect(decodeURIComponent(seriesPath(page.id))).toBe(`/series/${page.id}/`);
       const dates = page.episodes.map((episode) => episode.openDt);
       expect(dates).toEqual([...dates].sort());
     }
@@ -37,7 +37,7 @@ describe("searchable routes across deployment hosts", () => {
   });
 
   it("returns to a series without accepting external or malformed destinations", () => {
-    const path = seriesPath("테일즈 아틀리에");
+    const path = seriesPath("테일즈-아틀리에");
     expect(localListPath(`/TR-STORY${path}`, "/TR-STORY")).toBe(path);
     expect(localListPath(path, "")).toBe(path);
     for (const invalid of ["/other/series/a/", "/TR-STORY/series/a/b/", "/TR-STORY/series/../../admin/", "//evil.test/series/a/"]) {

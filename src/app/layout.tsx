@@ -73,7 +73,7 @@ export default function RootLayout({
   return (
     <html lang="ko">
       <body>
-        <div className="min-h-dvh bg-white"><SiteMoveNotice />{children}</div>
+        <div className="story-paper"><SiteMoveNotice />{children}</div>
         {process.env.VERCEL_ENV === "production" && process.env.NEXT_PUBLIC_LEGACY_SITE !== "true" && <SiteAnalytics />}
       </body>
     </html>

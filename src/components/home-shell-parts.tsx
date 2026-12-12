@@ -1,9 +1,11 @@
 "use client";
 
+import { useRef } from "react";
 import type React from "react";
 import Link from "next/link";
-import { episodeTitleInSeries, SERIES_TAG_TO_LABEL } from "@/lib/series";
+import { episodeTitleInSeries } from "@/lib/series";
 import { seriesPath } from "@/lib/series-pages";
+import { rememberReadingCover } from "@/lib/use-reading-entry";
 import { formatDate, parseHashTags } from "@/lib/format";
 import { PROGRESS } from "@/lib/progress";
 import { STORY_CATEGORY, STORY_CATEGORY_LABEL } from "@/lib/types";
@@ -11,80 +13,6 @@ import type { StoryListItem } from "@/lib/types";
 import type { SeriesCardData } from "@/lib/story-selectors";
 
 const OFFICIAL_STORY_BASE = "https://tr.game.onstove.com/archive/trstory";
-
-export function StatusToggle({
-  active,
-  onClick,
-  accent,
-  icon,
-  children,
-}: {
-  active: boolean;
-  onClick: () => void;
-  accent: "dark" | "amber";
-  icon: React.ReactNode;
-  children: React.ReactNode;
-}) {
-  const activeCls =
-    accent === "amber"
-      ? "bg-amber-400 text-white"
-      : "bg-[var(--color-text)] text-white";
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      className={`shrink-0 inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium min-h-[32px] transition-colors ${
-        active
-          ? activeCls
-          : "bg-[var(--color-surface-alt)] text-[var(--color-text-soft)] hover:bg-[var(--color-border)]"
-      }`}
-    >
-      {icon}
-      {children}
-    </button>
-  );
-}
-
-export function ViewTab({
-  active,
-  onClick,
-  count,
-  children,
-}: {
-  active: boolean;
-  onClick: () => void;
-  count: number;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      className={`relative inline-flex items-baseline gap-1.5 px-4 py-2.5 text-sm font-bold transition-colors ${
-        active
-          ? "text-[var(--color-text)]"
-          : "text-[var(--color-text-muted)] hover:text-[var(--color-text-soft)]"
-      }`}
-    >
-      {children}
-      <span
-        className={`text-[11px] font-medium tabular-nums ${
-          active ? "text-[var(--color-brand)]" : "text-[var(--color-text-muted)]"
-        }`}
-      >
-        {count}
-      </span>
-      {active && (
-        <span
-          aria-hidden
-          className="absolute left-2 right-2 bottom-0 h-[2px] rounded-full bg-[var(--color-text)]"
-        />
-      )}
-    </button>
-  );
-}
 
 export function FilterSelect({
   value,
@@ -99,16 +27,13 @@ export function FilterSelect({
 }) {
   const nonDefault = value !== "all";
   return (
-    <div className="relative shrink-0">
+    <div className="relative min-w-0">
       <select
         aria-label={ariaLabel}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className={`appearance-none rounded-full pl-3 pr-7 py-1.5 text-xs font-medium min-h-[32px] cursor-pointer focus:outline-none focus:ring-1 focus:ring-[var(--color-text)]/20 ${
-          nonDefault
-            ? "bg-[var(--color-text)] text-white"
-            : "bg-[var(--color-surface-alt)] text-[var(--color-text-soft)] hover:bg-[var(--color-border)]"
-        }`}
+        className="shelf-select"
+        data-selected={nonDefault || undefined}
       >
         {options.map((o) => (
           <option key={o.value} value={o.value}>
@@ -117,6 +42,7 @@ export function FilterSelect({
         ))}
       </select>
       <svg
+        aria-hidden="true"
         width="10"
         height="10"
         viewBox="0 0 16 16"
@@ -140,91 +66,71 @@ const CATEGORY_BG: Record<number, string> = {
   2: "bg-rose-500",
 };
 
-// 가로 원화에서 세로 표지에 남길 구도. 검색으로 대표 회차가 바뀌면 그 회차의 값을 쓴다.
-const COVER_POSITION: Partial<Record<number, number>> = {
-  61: 5,    // 도화연가, 왼쪽 인물의 눈
-  75: 96,   // 차원관리국, 오른쪽 인물
-  85: 95,   // 저승컴퍼니, 책을 든 인물
-  119: 15,  // 테일즈 드림
-  143: 17,  // 언더월드
-  156: 4,   // 테일즈 시크릿
-  161: 63,  // 체이서, 그 후 이야기
-  162: 4,   // 이매망량
-  173: 68,  // 라라의 이야기
-  174: 80,  // 하랑의 이야기
-  175: 67,  // 라라in 테일즈 아카데미
-  181: 9,   // 시즌1 에필로그
-  217: 14,  // 카오스 냉기의 얼음산맥, 달
-  229: 79,  // 카오스 제너레이션
-  238: 75,  // 캐릭터 스토리, 마키
-  256: 24,  // 라스트 카오스, 책상 앞 인물
-  265: 57,  // 테일즈 아틀리에
-};
-
-export function SeriesCard({
-  data,
-  inProgress,
-}: {
-  data: SeriesCardData;
-  inProgress: boolean;
+function EpisodeShortcut({ story, label, resume = false }: {
+  story: StoryListItem;
+  label: string;
+  resume?: boolean;
 }) {
-  const isVideo = data.sampleStory.category === STORY_CATEGORY.VIDEO;
-  let readingLabel = `${data.totalCount}편`;
-  if (data.readCount === data.totalCount) readingLabel += " 완독";
-  else if (data.readCount > 0) readingLabel = `${data.readCount} / ${data.totalCount}편 읽음`;
-  else if (inProgress) readingLabel += " · 읽는 중";
+  const title = episodeTitleInSeries(story.subject, label);
   return (
-    <Link
-      href={seriesPath(data.label)}
-      prefetch={false}
-      className="group block w-full rounded-md text-left"
-    >
-      <div className="relative aspect-[3/4] overflow-hidden rounded-md bg-[var(--color-surface-alt)]">
-        {data.latestThumbnail && (
-          /* eslint-disable-next-line @next/next/no-img-element */
-          <img
-            src={data.latestThumbnail}
-            alt=""
-            width={560}
-            height={316}
-            loading="lazy"
-            referrerPolicy="no-referrer"
-            onError={(e) => {
-              e.currentTarget.style.display = "none";
-            }}
-            className="h-full w-full object-cover"
-            style={{ objectPosition: `${COVER_POSITION[data.sampleStory.id] ?? 50}% center` }}
-          />
-        )}
-        {isVideo && (
-          <div
-            className="absolute bottom-2 right-2 pointer-events-none"
-            aria-hidden
-          >
-            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-black/65">
-              <svg
-                width="13"
-                height="13"
-                viewBox="0 0 24 24"
-                fill="currentColor"
-                className="ml-0.5 text-white"
-              >
-                <path d="M8 5v14l11-7z" />
-              </svg>
-            </span>
-          </div>
-        )}
-      </div>
-      <div className="pt-2.5">
-        <h2 className="text-[15px] font-semibold leading-snug text-[var(--color-text)] group-hover:underline underline-offset-4">
-          {data.label}
-        </h2>
-        <p className="mt-0.5 text-xs tabular-nums text-[var(--color-text-soft)]">
-          {readingLabel}
-          {data.count < data.totalCount && ` · ${data.count}편 일치`}
-        </p>
-      </div>
+    <Link href={story.hasImages ? `/stories/${story.id}/` : `${OFFICIAL_STORY_BASE}/${story.id}`}
+      prefetch={false} className="shelf-shortcut">
+      <span className="sr-only">{label} </span>
+      {resume && <strong>이어 읽기</strong>}
+      <span>{title}</span>
+      <span aria-hidden="true">{story.hasImages ? "→" : "↗"}</span>
     </Link>
+  );
+}
+
+export function SeriesCard({ data, reading, showMatches, priority }: {
+  data: SeriesCardData;
+  reading?: StoryListItem;
+  showMatches: boolean;
+  priority: boolean;
+}) {
+  const coverRef = useRef<HTMLImageElement>(null);
+  const href = seriesPath(data.id);
+  const videos = data.matches.filter((story) => story.category === STORY_CATEGORY.VIDEO).length;
+  const webtoons = data.count - videos;
+  const [first, ...others] = data.matches;
+  const progress = data.readCount === data.totalCount ? "모두 읽음" : `${data.readCount}/${data.totalCount}편 읽음`;
+  return (
+    <>
+      <Link href={href} prefetch={false} className="shelf-card"
+        onNavigate={() => rememberReadingCover(coverRef.current, href)}>
+        <div className="shelf-cover">
+          {data.representative.thumbnail && (
+            /* eslint-disable-next-line @next/next/no-img-element */
+            <img ref={coverRef} src={data.representative.thumbnail} width={560} height={316}
+              loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : "auto"}
+              referrerPolicy="no-referrer" alt="" className="h-full w-full object-contain" />
+          )}
+        </div>
+        <div className="shelf-caption">
+          <h3>{data.label}<span aria-hidden="true">→</span></h3>
+          <p className="shelf-card-meta">
+            {data.count < data.totalCount && <span>전체 {data.totalCount}편 중</span>}
+            {webtoons > 0 && <span>웹툰 {webtoons}편</span>}
+            {videos > 0 && <span>영상 {videos}편</span>}
+            {data.readCount > 0 && <span className="shelf-card-reading">{progress}</span>}
+          </p>
+        </div>
+      </Link>
+      {showMatches && first ? (
+        <>
+          <EpisodeShortcut story={first} label={data.label} />
+          {others.length > 0 && (
+            <details className="shelf-matches">
+              <summary>일치한 회차 {others.length}편 더 보기</summary>
+              {others.map((story) => <EpisodeShortcut key={story.id} story={story} label={data.label} />)}
+            </details>
+          )}
+        </>
+      ) : reading && data.matches.some((s) => s.id === reading.id) ? (
+        <EpisodeShortcut story={reading} label={data.label} resume />
+      ) : null}
+    </>
   );
 }
 
@@ -255,23 +161,21 @@ export function StoryRow({
 }) {
   const label = STORY_CATEGORY_LABEL[story.category] ?? "기타";
   const title = inSeries && seriesLabel ? episodeTitleInSeries(story.subject, seriesLabel) : story.subject;
-  const tags = parseHashTags(story.hashTagSubject).filter(
-    (tag) => tag !== "웹툰" && tag !== "영상" && (!inSeries || (SERIES_TAG_TO_LABEL[tag] ?? tag) !== seriesLabel)
-  );
+  const tags = inSeries ? [] : parseHashTags(story.hashTagSubject).filter((tag) => tag !== "웹툰" && tag !== "영상");
   const showSeriesProgress =
     !inSeries &&
     seriesLabel &&
     seriesTotal >= 2 &&
     seriesRead > 0;
-  const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
   const hasImages = story.hasImages;
   const fullHref = hasImages
-    ? `${basePath}/stories/${story.id}/`
+    ? `/stories/${story.id}/`
     : `${OFFICIAL_STORY_BASE}/${story.id}`;
   const isVideo = story.category === STORY_CATEGORY.VIDEO;
   return (
     <div className="flex items-center gap-1">
-      <a
+      <Link
+        prefetch={false}
         href={fullHref}
         {...(!hasImages
           ? { target: "_blank", rel: "noreferrer noopener" }
@@ -341,12 +245,12 @@ export function StoryRow({
             {title}
           </h3>
           {tags.length > 0 && (
-            <p className="mt-0.5 truncate text-xs text-[var(--color-text-soft)]">{tags.join(" · ")}</p>
+            <p className="mt-0.5 truncate text-xs text-[var(--color-text-soft)]">{tags.join(", ")}</p>
           )}
-          <p className="mt-1 text-xs tabular-nums text-[var(--color-text-soft)]">
-            {inSeries && isVideo && "영상 · "}
-            {formatDate(story.openDt)}
-            {read && " · 읽음"}
+          <p className="mt-1 flex flex-wrap gap-x-3 text-xs tabular-nums text-[var(--color-text-soft)]">
+            {inSeries && isVideo && <span>영상</span>}
+            <time>{formatDate(story.openDt)}</time>
+            {read && <span>읽음</span>}
           </p>
           {showSeriesProgress && (
             <div className="mt-1.5 flex items-center gap-1.5">
@@ -372,7 +276,7 @@ export function StoryRow({
             </div>
           )}
         </div>
-      </a>
+      </Link>
       <div className="flex shrink-0 items-center">
         <button
           onClick={onToggleBookmark}
