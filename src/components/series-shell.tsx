@@ -22,7 +22,7 @@ function browseSource() {
   if (!path) return { path: "/?page=stories", title: "전체 스토리" };
   const filters = parseHomeFilters(path.slice(path.indexOf("?")));
   const title = path.startsWith("/me/") ? "내 서재" : filters.q ? `‘${filters.q}’ 검색 결과`
-    : filters.page === "characters" ? filters.character + " 이야기" : path === "/" ? "홈" : "스토리 목록";
+    : filters.page === "characters" ? filters.character + " 이야기" : path === "/" || filters.shelf ? "홈" : "스토리 목록";
   return { path, title };
 }
 
@@ -104,6 +104,9 @@ export function SeriesShell({ label, cover, stories, favoriteId, info, related }
               {favorite ? "찜함" : "찜"}
             </button>
           </div>
+          {label.includes("카오스") && <Link className="saga-link" href="/?q=카오스&sort=asc" prefetch={false}>
+            카오스 공개 순서 보기 <span aria-hidden="true">→</span>
+          </Link>}
           {readCount > 0 && <p className="series-read-count">{stories.length}편 중 {readCount}편 읽음</p>}
           {storageError && <p role="alert" className="py-2 text-sm">{storageError}</p>}
           {!ready && first && <div className="series-actions">
@@ -139,7 +142,7 @@ export function SeriesShell({ label, cover, stories, favoriteId, info, related }
             </div>
           )}
         </div>
-        <ol className="series-episodes">
+        <ol key={sort} className="series-episodes sorted-list">
           {displayed.map((story) => <li key={story.id} data-reading-target={readingTarget === story.id || undefined}>
             <StoryRow story={story} read={readIds.has(story.id)} bookmark={bookmarkIds.has(story.id)}
               progress={progress.get(story.id) ?? 0}

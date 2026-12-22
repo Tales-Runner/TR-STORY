@@ -85,9 +85,10 @@ function EpisodeShortcut({ story, label, action, direct }: {
   );
 }
 
-export function SeriesCard({ data, reading, showMatches, direct, priority }: {
+export function SeriesCard({ data, reading, showMatches, direct, priority, showYear }: {
   data: SeriesCardData;
   reading?: ReadingItem;
+  showYear?: boolean;
   showMatches: boolean;
   direct?: boolean;
   priority: boolean;
@@ -97,29 +98,42 @@ export function SeriesCard({ data, reading, showMatches, direct, priority }: {
   const videos = data.matches.filter((story) => story.category === STORY_CATEGORY.VIDEO).length;
   const webtoons = data.count - videos;
   const [first, ...others] = data.matches;
+  const start = reading?.story ?? data.matches.find((story) => story.hasImages);
+  const action = reading ? (reading.kind === "resume" ? "이어 읽기" : "다음 회차")
+    : start?.category === STORY_CATEGORY.VIDEO ? "영상 보기" : data.count === 1 ? "바로 읽기" : "첫 화 읽기";
+  const startYear = first?.openDt.slice(0, 4);
+  const endYear = data.latestDt.slice(0, 4);
   const progress = data.readCount === data.totalCount ? "모두 읽음" : `${data.readCount}/${data.totalCount}편 읽음`;
   return (
     <>
-      <Link href={href} prefetch={false} className="shelf-card"
-        onNavigate={() => rememberReadingCover(coverRef.current, href)}>
-        <div className="shelf-cover">
-          {data.representative.thumbnail && (
-            /* eslint-disable-next-line @next/next/no-img-element */
-            <img ref={coverRef} src={data.representative.thumbnail} width={560} height={316}
-              loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : "auto"}
-              referrerPolicy="no-referrer" alt="" className="h-full w-full object-contain" />
-          )}
-        </div>
-        <div className="shelf-caption">
-          <h3>{data.label}<span aria-hidden="true">→</span></h3>
-          <p className="shelf-card-meta">
-            {data.count < data.totalCount && <span>{data.totalCount}편 중 {data.count}편 일치</span>}
-            {data.count === data.totalCount && webtoons > 0 && <span>웹툰 {webtoons}편</span>}
-            {data.count === data.totalCount && videos > 0 && <span>영상 {videos}편</span>}
-            {data.readCount > 0 && <span className="shelf-card-reading">{progress}</span>}
-          </p>
-        </div>
-      </Link>
+      <div className="shelf-tile">
+        <Link href={href} prefetch={false} className="shelf-card"
+          onNavigate={() => rememberReadingCover(coverRef.current, href)}>
+          <div className="shelf-cover">
+            {data.representative.thumbnail && (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img ref={coverRef} src={data.representative.thumbnail} width={560} height={316}
+                loading={priority ? "eager" : "lazy"} fetchPriority={priority ? "high" : "auto"}
+                referrerPolicy="no-referrer" alt="" className="h-full w-full object-contain" />
+            )}
+          </div>
+          <div className="shelf-caption">
+            <h3>{data.label}</h3>
+            <p className="shelf-card-meta">
+              {showYear && startYear && <span className="card-years">{startYear}{startYear !== endYear && "–" + endYear}년</span>}
+              {data.count < data.totalCount && <span>{data.totalCount}편 중 {data.count}편 일치</span>}
+              {data.count === data.totalCount && webtoons > 0 && <span>웹툰 {webtoons}편</span>}
+              {data.count === data.totalCount && videos > 0 && <span>영상 {videos}편</span>}
+              {data.readCount > 0 && <span className="shelf-card-reading">{progress}</span>}
+            </p>
+          </div>
+        </Link>
+        {!showMatches && start && <div className="cover-action">
+          <Link href={`/stories/${start.id}/${reading ? "" : "?start=1"}`} prefetch={false}>
+            <span className="sr-only">{data.label} </span>{action} <span aria-hidden="true">→</span>
+          </Link>
+        </div>}
+      </div>
       {showMatches && first ? (
         <>
           <EpisodeShortcut story={first} label={data.label} direct={direct} />

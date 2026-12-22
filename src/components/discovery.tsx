@@ -1,13 +1,16 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
-import { features, getCharacters, seriesInfo } from "@/lib/discovery";
+import { features, type getCharacters, seriesInfo } from "@/lib/discovery";
 import { episodeTitleInSeries, type StorySeries } from "@/lib/series";
 import { seriesPath } from "@/lib/series-pages";
 import type { ReadingItem, SeriesCardData } from "@/lib/story-selectors";
 import { rememberReadingCover } from "@/lib/use-reading-entry";
 import { SeriesCard } from "./home-shell-parts";
+import { CharacterShelf } from "./character-shelf";
+import { useSelectionLine } from "./library-nav";
+import type { HomeFilters } from "@/lib/list-navigation";
 
 export function ReadingLink({ item }: { item: ReadingItem }) {
   const { work, story, kind, readCount, fraction } = item;
@@ -33,32 +36,38 @@ export function ReadingLink({ item }: { item: ReadingItem }) {
 }
 
 function Spotlight({ series, queue }: { series: StorySeries[]; queue: ReadingItem[] }) {
-  const [slide, setSlide] = useState(0);
+  const [slide, setSlide] = useState({ index: 0, direction: 1 });
   const cover = useRef<HTMLImageElement>(null);
   const start = useRef<{ x: number; y: number } | null>(null);
   const available = features.flatMap((feature) => {
     const work = series.find(({ id }) => id === feature.id);
-    return work && !queue.some(({ work: reading }) => reading.id === work.id) ? [{ work, feature }] : [];
+    return work ? [{ work, feature }] : [];
   });
-  if (available.length === 0) return null;
-  const index = slide % available.length;
+  if (!available.length) return null;
+  const index = slide.index % available.length;
   const { work, feature } = available[index];
   const { years, format } = seriesInfo(work);
-  const first = work.episodes.find((story) => story.hasImages);
+  const reading = queue.find((item) => item.work.id === work.id);
+  const first = reading?.story ?? work.episodes.find((story) => story.hasImages);
   const href = seriesPath(work.id);
-  const move = (by: number) => setSlide((index + by + available.length) % available.length);
+  const move = (by: number) => {
+    if (by) setSlide({ index: (index + by + available.length) % available.length, direction: Math.sign(by) });
+  };
 
   return <section className="featured" aria-label="작품 소개" aria-roledescription="슬라이드"
+    data-direction={slide.direction}
     onKeyDown={(event) => {
-      if (event.key === "ArrowRight") move(1);
-      if (event.key === "ArrowLeft") move(-1);
+      if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+      event.preventDefault();
+      move(event.key === "ArrowRight" ? 1 : -1);
     }}>
-    <Link key={work.id} href={href} prefetch={false} className="featured-art shelf-cover"
+    <Link href={href} prefetch={false} className="featured-art shelf-cover"
       aria-label={work.label + " 작품 정보"} onNavigate={() => rememberReadingCover(cover.current, href)}
       onTouchStart={(e) => {
         const touch = e.touches[0];
         start.current = e.touches.length === 1 ? { x: touch.clientX, y: touch.clientY } : null;
       }}
+      onTouchCancel={() => { start.current = null; }}
       onTouchEnd={(e) => {
         if (!start.current) return;
         const dx = e.changedTouches[0].clientX - start.current.x;
@@ -66,8 +75,11 @@ function Spotlight({ series, queue }: { series: StorySeries[]; queue: ReadingIte
         start.current = null;
         if (Math.abs(dx) > Math.max(Math.abs(dy) * 1.5, 46)) move(dx > 0 ? -1 : 1);
       }}>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img ref={cover} src={work.representative.thumbnail} alt="" width={560} height={316} fetchPriority="high" referrerPolicy="no-referrer" />
+      {available.map(({ work: item }, i) =>
+        /* eslint-disable-next-line @next/next/no-img-element */
+        <img key={item.id} ref={i === index ? cover : undefined} src={item.representative.thumbnail}
+          data-active={i === index} alt="" width={560} height={316} fetchPriority={i === index ? "high" : "low"}
+          draggable={false} referrerPolicy="no-referrer" />)}
     </Link>
     <div className="featured-info">
       <div aria-live="polite" aria-atomic="true">
@@ -78,64 +90,64 @@ function Spotlight({ series, queue }: { series: StorySeries[]; queue: ReadingIte
         </div>
       </div>
       <div className="featured-actions">
-        {first && <Link className="read-button" href={`/stories/${first.id}/`} prefetch={false}>
-          {first.category === 2 ? "영상 보기" : "첫 화 읽기"} <span aria-hidden="true">→</span>
+        {first && <Link className="read-button" href={`/stories/${first.id}/${reading ? "" : "?start=1"}`} prefetch={false}>
+          {reading ? "이어 읽기" : first.category === 2 ? "영상 보기" : "첫 화 읽기"} <span aria-hidden="true">→</span>
         </Link>}
         <Link href={href} prefetch={false} onNavigate={() => rememberReadingCover(cover.current, href)}>회차 목록</Link>
       </div>
       {available.length > 1 && <div className="feature-controls">
-        <button type="button" aria-label="이전 작품" onClick={() => move(-1)}>‹</button>
-        <span><b>{index + 1}</b> / {available.length}</span>
-        <button type="button" aria-label="다음 작품" onClick={() => move(1)}>›</button>
+        <button className="step" type="button" aria-label="이전 작품" onClick={() => move(-1)}>‹</button>
+        {available.map(({ work: item }, i) =>
+          <button className="feature-preview" key={item.id} type="button" aria-label={item.label + " 소개"}
+            aria-pressed={i === index} onClick={() => move(i - index)}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={item.representative.thumbnail} alt="" width={80} height={45} referrerPolicy="no-referrer" />
+          </button>)}
+        <button className="step" type="button" aria-label="다음 작품" onClick={() => move(1)}>›</button>
       </div>}
     </div>
   </section>;
 }
 
-function Heading({ children, href, go }: { children: ReactNode; href: string; go?: (href: string) => void }) {
-  return <div className="collection-heading">
-    <h2>{children}</h2>
-    <Link href={href} prefetch={false} onNavigate={go ? (event) => { event.preventDefault(); go(href); } : undefined}>전체 보기 <span aria-hidden="true">›</span></Link>
-  </div>;
-}
+const shelves = [
+  ["first", "첫 공개순", "/?page=stories&sort=asc"],
+  ["recent", "최신순", "/?page=stories"],
+  ["chaos", "카오스 정주행", "/?q=카오스&sort=asc"],
+] as const;
 
-export function Discovery({ series, cards, queue, go }: {
+export function Discovery({ series, cards, queue, choices, shelf = "first", onShelf, go }: {
   series: StorySeries[];
   cards: SeriesCardData[];
   queue: ReadingItem[];
+  choices: ReturnType<typeof getCharacters>;
+  shelf: HomeFilters["shelf"] | "first";
+  onShelf: (shelf: HomeFilters["shelf"]) => void;
   go: (href: string) => void;
 }) {
-  const recent = cards.filter((card) => !features.some((feature) => feature.id === card.id)).slice(0, 4);
-  const chaos = cards.filter((card) => card.label.includes("카오스")).reverse();
+  const tabs = useSelectionLine<HTMLDivElement>(shelf);
+  const [, title, href] = shelves.find(([key]) => key === shelf)!;
+  const works = shelf === "chaos" ? cards.filter((card) => card.label.includes("카오스")) : cards.slice(0, 4);
   return <>
-    {queue.length > 0 && <section className="home-queue">
-      <Heading href="/me/">이어 읽기</Heading>
+    {queue.length > 0 && <section className="home-queue" aria-label="이어 읽기">
+      <h2>이어 읽기</h2>
       <ul className="shelf-resume">{queue.slice(0, 3).map((item) => <li key={item.work.id}><ReadingLink item={item} /></li>)}</ul>
+      <Link href="/me/" prefetch={false}>모두 보기</Link>
     </section>}
     <Spotlight series={series} queue={queue} />
-    <section className="collection">
-      <Heading href="/?page=stories" go={go}>최근 공개작</Heading>
-      <ul className="shelf-grid">{recent.map((data, index) =>
-        <li key={data.id}><SeriesCard data={data} showMatches={false} priority={index < 2} /></li>)}</ul>
+    <section className="collection" aria-label="작품 둘러보기">
+      <div className="collection-heading">
+        <div ref={tabs} className="view-switch selection-line home-shelves" role="group" aria-label="작품 순서">
+          {shelves.map(([key, label]) =>
+            <button key={key} type="button" aria-pressed={key === shelf}
+              onClick={() => onShelf(key === "first" ? undefined : key)}>{label}</button>)}
+        </div>
+        <Link href={href} prefetch={false} aria-label={title + " 전체 보기"}
+          onNavigate={(e) => { e.preventDefault(); go(href); }}>전체 보기 <span aria-hidden="true">›</span></Link>
+      </div>
+      <ol key={shelf} className="shelf-grid sorted-list" aria-label={title}>{works.map((data, index) =>
+        <li key={data.id}><SeriesCard data={data} showMatches={false} showYear
+          reading={queue.find((item) => item.work.id === data.id)} priority={index < 2} /></li>)}</ol>
     </section>
-    <section className="collection">
-      <Heading href="/?q=카오스&sort=asc" go={go}>카오스 공개 순서</Heading>
-      <ol className="chronology">{chaos.map((data) =>
-        <li key={data.id}>
-          <time>{data.matches[0].openDt.slice(0, 4)}년</time>
-          <SeriesCard data={data} showMatches={false} priority={false} />
-        </li>)}</ol>
-    </section>
+    <CharacterShelf choices={choices} go={go} />
   </>;
-}
-
-export function CharacterPicker({ choices, selected, choose }: {
-  choices: ReturnType<typeof getCharacters>;
-  selected: string;
-  choose: (name: string) => void;
-}) {
-  return <div className="character-picker" role="group" aria-label="캐릭터 선택">
-    {choices.map(({ name }) =>
-      <button type="button" key={name} aria-pressed={selected === name} onClick={() => choose(name)}>{name}</button>)}
-  </div>;
 }

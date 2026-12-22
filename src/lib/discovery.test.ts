@@ -69,8 +69,36 @@ describe("독자의 작품 탐색", () => {
     expect(search("R").map(({ id }) => id).sort()).toEqual([180, 181]);
   });
 
+  it("첫 공개순은 마키가 실린 2007년 작품부터, 최신순은 마지막 공개작부터 보여준다", () => {
+    const all = { series: works, filtered: stories, readIds: new Set<number>() };
+    const ordered = getSeriesCards({ ...all, sort: "asc" });
+    expect(ordered[0]).toMatchObject({ label: "캐릭터 스토리" });
+    expect(ordered[0].matches[0].id).toBe(238);
+    expect(ordered.map((card) => card.matches[0].openDt))
+      .toEqual(ordered.map((card) => card.matches[0].openDt).sort());
+    const latest = getSeriesCards({ ...all, sort: "desc" });
+    expect(latest[0].latestDt).toBe(stories.map((story) => story.openDt).sort().at(-1));
+  });
+
+  it("러프와 히든러프의 이야기를 분리한다", () => {
+    const people = getCharacters(stories);
+    const ids = (name: string) => people.find((entry) => entry.name === name)?.episodes.map((story) => story.id);
+    expect(ids("러프")).toEqual([241]);
+    expect(ids("히든러프")).toEqual([239]);
+  });
+
+  it("홈에서 고른 묶음을 복원하고 검색과 섞지 않는다", () => {
+    for (const shelf of ["recent", "chaos"]) {
+      const query = "?shelf=" + shelf;
+      expect(homeQuery(parseHomeFilters(query))).toBe(query);
+    }
+    expect(homeQuery(parseHomeFilters("?shelf=chaos&q=R"))).toBe("?q=R");
+  });
+
   it("카오스 작품을 첫 공개 순서로 잇는다", () => {
     expect(getRelatedWorks(works, "라스트-카오스").map((entry) => entry.id)).toEqual(["카오스-제로"]);
+    expect(getRelatedWorks(works, "카오스-제로").find((work) => work.next)?.id).toBe("라스트-카오스");
+    expect(getRelatedWorks(works, "라스트-카오스").find((work) => work.next)).toBeUndefined();
     expect(getRelatedWorks(works, "카오스-제너레이션").map((entry) => entry.id)).toEqual(["카오스-새로운-시작"]);
   });
 

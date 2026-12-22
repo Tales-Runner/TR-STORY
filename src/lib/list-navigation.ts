@@ -1,6 +1,7 @@
 export interface HomeFilters {
   page?: "stories" | "characters";
   character?: string;
+  shelf?: "recent" | "chaos";
   q: string;
   year: string;
   series: string;
@@ -13,7 +14,9 @@ export function parseHomeFilters(search: string): HomeFilters {
   const params = new URLSearchParams(search);
   const series = params.get("series") || "all";
   const status = params.get("status");
+  const shelf = params.get("shelf");
   return {
+    ...(params.size === 1 && (shelf === "recent" || shelf === "chaos") ? { shelf } : {}),
     ...(params.get("page") === "characters"
       ? { page: "characters" as const, character: params.get("character") || "라라" }
       : params.get("page") === "stories" ? { page: "stories" as const } : {}),
@@ -28,6 +31,7 @@ export function parseHomeFilters(search: string): HomeFilters {
 
 export function homeQuery(filters: HomeFilters): string {
   const params = new URLSearchParams();
+  if (filters.shelf && !filters.page) params.set("shelf", filters.shelf);
   if (filters.page) params.set("page", filters.page);
   if (filters.page === "characters" && filters.character) params.set("character", filters.character);
   if (filters.q) params.set("q", filters.q);

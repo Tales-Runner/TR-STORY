@@ -8,7 +8,8 @@ import {
 import { getStoryNavigation } from "@/lib/story-selectors";
 import { StoryViewer } from "@/components/story-viewer";
 import { siteUrl } from "@/lib/constants";
-import { seriesForStory } from "@/lib/series";
+import { getRelatedWorks } from "@/lib/discovery";
+import { getStorySeries, seriesForStory } from "@/lib/series";
 import { seriesPath } from "@/lib/series-pages";
 import { JsonLd } from "@/components/json-ld";
 import { STORY_CATEGORY_LABEL } from "@/lib/types";
@@ -74,13 +75,7 @@ export default async function StoryPage({
   ]);
   if (!detail) notFound();
 
-  // prev/next 네비게이션 기준 선택:
-  // 1순위 — 같은 시리즈(≥2편): 시즌제 웹툰을 1편부터 따라가는 게 자연스럽다.
-  //          연도가 갈리면 같은 시리즈인데도 끊겨 보였던 문제가 있었음.
-  // 2순위 — 같은 연도 그룹: 시리즈가 아니거나 단편이면 fallback.
-  // viewer 안에서 다음 화 버튼은 같은 뷰어가 뜬다는 전제이므로, 이미지가 없는
-  // 회차(공식 페이지로 폴백되는 회차)는 후보에서 제외한다.
-  // 어느 경우든 chronological(과거 → 최신)로 정렬.
+  // 이전 화와 다음 화는 같은 작품 안에서만 이동한다.
   const { siblings, yearLabel } = getStoryNavigation(detail, list);
 
   // Next 회차의 첫 1~2 패널을 prefetch 후보로 전달 (이어 읽기 체감 속도용).
@@ -97,6 +92,9 @@ export default async function StoryPage({
       .filter(Boolean) ?? [];
 
   const { id: seriesId, label } = seriesForStory(detail);
+  const nextWork = !nextSibling && idx >= 0
+    ? getRelatedWorks(getStorySeries(list), seriesId).find((work) => work.next)
+    : undefined;
   return (<>
     <JsonLd data={{ "@context": "https://schema.org", "@type": "BreadcrumbList",
       itemListElement: [
@@ -110,6 +108,7 @@ export default async function StoryPage({
       siblings={siblings}
       yearLabel={yearLabel}
       nextPreloadImages={nextPreloadImages}
+      nextWork={nextWork}
     />
   </>
   );

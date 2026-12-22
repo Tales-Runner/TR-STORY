@@ -248,10 +248,6 @@ export function getReadingQueue(
 
 export type ReadingItem = ReturnType<typeof getReadingQueue>[number];
 
-function isSentinelSeries(label: string): boolean {
-  return label === "캐릭터 스토리" || label === "기타";
-}
-
 export function getSeriesCards({
   series, filtered, readIds, sort,
 }: {
@@ -275,9 +271,6 @@ export function getSeriesCards({
   }
 
   result.sort((a, b) => {
-    const aSent = isSentinelSeries(a.label);
-    const bSent = isSentinelSeries(b.label);
-    if (aSent !== bSent) return aSent ? 1 : -1;
     return sort === "asc"
       ? compareEpisodes(a.matches[0], b.matches[0])
       : b.latestDt.localeCompare(a.latestDt);

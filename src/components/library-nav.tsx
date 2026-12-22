@@ -1,15 +1,36 @@
 "use client";
 
 import Link from "next/link";
-import { useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 
 const destinations = [
   ["home", "홈", "/"],
-  ["stories", "스토리", "/?page=stories"],
+  ["stories", "스토리", "/?page=stories&sort=asc"],
   ["characters", "캐릭터", "/?page=characters"],
   ["records", "내 서재", "/me/"],
 ] as const;
 export type LibraryPage = typeof destinations[number][0];
+
+// 실제 글자 너비로 표시선을 이동한다. 웹폰트 로딩과 화면 회전에도 위치를 맞춘다.
+export function useSelectionLine<T extends HTMLElement>(selected: string) {
+  const ref = useRef<T>(null);
+  useLayoutEffect(() => {
+    const group = ref.current;
+    if (!group) return;
+    const active = group.querySelector<HTMLElement>('[aria-current="page"], [aria-pressed="true"]');
+    if (!active) return;
+    const measure = () => {
+      group.style.setProperty("--line-left", active.offsetLeft + "px");
+      group.style.setProperty("--line-width", active.offsetWidth + "px");
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(group);
+    for (const child of group.children) observer.observe(child);
+    return () => observer.disconnect();
+  }, [selected]);
+  return ref;
+}
 
 export function LibraryNav({ current, onSelect, query = "", onSearch }: {
   current: LibraryPage;
@@ -17,6 +38,7 @@ export function LibraryNav({ current, onSelect, query = "", onSearch }: {
   query?: string;
   onSearch?: (query: string) => void;
 }) {
+  const nav = useSelectionLine<HTMLElement>(current);
   const input = useRef<HTMLInputElement>(null);
   const go = (href: string) => onSelect ? (e: { preventDefault(): void }) => {
     e.preventDefault();
@@ -26,13 +48,9 @@ export function LibraryNav({ current, onSelect, query = "", onSearch }: {
   return <header className="shelf-header">
     <div className="shelf-bar">
       <Link className="shelf-brand" href="/" onNavigate={go("/")}>
-        <svg viewBox="0 0 33 26" width="31" height="25" fill="currentColor" aria-hidden="true">
-          <path d="M1 2c7 0 12 2 15 6l-2 15C11 19 9 18 5 17l-1-4 6 1C4 11 3 8 1 2Z"/>
-          <path d="M32 1C26 2 21 4 18 8l-2 15c3-3 6-5 10-6l2-5-7 3c6-4 9-7 11-14Z"/>
-        </svg>
         테런 스토리
       </Link>
-      <nav className="shelf-tools" aria-label="주요 탐색">
+      <nav ref={nav} className="shelf-tools selection-line" aria-label="주요 탐색">
         {destinations.map(([key, label, href]) =>
           <Link key={key} className="shelf-tab" href={href} prefetch={false}
             onNavigate={key === "records" ? undefined : go(href)}

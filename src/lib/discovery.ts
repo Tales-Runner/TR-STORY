@@ -5,9 +5,9 @@ import type { StoryListItem } from "./types";
 // 원본 제목에서 직접 확인한 회차만 태그에 보완한다. 동명이거나 한 글자 검색의 오탐을 피한다.
 const names = [
   "라라", "하랑", "카인", "엘림스", "아벨", "베라", "블러디 베라", "연오", "로로아", "시오넬",
-  "담연", "오공", "시호", "닥터헬", "카이", "R", "마키", "러프", "바다", "하루",
+  "담연", "오공", "시호", "닥터헬", "카이", "R", "마키", "러프", "히든러프", "바다", "하루",
 ];
-const extraEpisodes: Record<string, number[]> = { 하루: [227], 카이: [233], 러프: [239] };
+const extraEpisodes: Record<string, number[]> = { 하루: [227], 카이: [233] };
 
 export function getCharacters(stories: StoryListItem[]) {
   const entries = stories.map((story) => ({ story, tags: parseHashTags(story.hashTagSubject) }));
@@ -15,9 +15,7 @@ export function getCharacters(stories: StoryListItem[]) {
     const episodes = entries.filter(({ story, tags }) => tags.includes(name) || extraEpisodes[name]?.includes(story.id))
       .map(({ story }) => story).sort(compareEpisodes);
     if (!episodes.length) return [];
-    const portrait = episodes.find((story) => story.subject.startsWith(name + "의 이야기"))
-      ?? episodes.find((story) => story.subject.includes(name)) ?? episodes[0];
-    return [{ name, episodes, portrait }];
+    return [{ name, episodes }];
   });
 }
 
@@ -45,6 +43,7 @@ export function getRelatedWorks(works: StorySeries[], id: string) {
   const index = group.indexOf(current);
   return [group[index - 1], group[index + 1]].flatMap((work) => work ? [{
     id: work.id, label: work.label, cover: work.representative.thumbnail, years: seriesInfo(work).years,
+    next: work === group[index + 1],
     caption: (work === group[index - 1] ? "이전" : "다음") + (chaos ? " 카오스 작품" : " 공개작"),
   }] : []);
 }

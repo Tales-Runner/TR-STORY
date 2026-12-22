@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "./story-shelf.css";
 @import "./discovery.css";
+@import "./browsing.css";
 
 @font-face {
   font-family: "Paperlogy";
@@ -185,4 +186,9 @@ select {
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-slide-up, .animate-fade-in, .animate-fade-in-up, .animate-tap-hint { animation: none; }
+  [data-viewer-toolbar] { transition: none; }
 }

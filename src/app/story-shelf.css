@@ -21,8 +21,6 @@
 .shelf-card { display: block; border-radius: 5px; }
 .shelf-cover {
   aspect-ratio: 560/316; overflow: hidden; border-radius: 6px; background: var(--color-surface-alt);
-  transform: translateY(var(--cover-offset, 0)); box-shadow: var(--cover-shadow, none);
-  transition: transform 220ms cubic-bezier(.22,.8,.3,1), box-shadow 220ms ease;
 }
 .shelf-caption { display: grid; gap: 4px; padding-top: 9px; }
 .shelf-caption h3 {
@@ -30,13 +28,8 @@
   font-weight: 700; line-height: 1.35; letter-spacing: -.025em; overflow-wrap: anywhere;
   transition: color 160ms ease-out;
 }
-.shelf-caption h3 span { display: none; }
 .shelf-card-meta { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 13px; line-height: 1.45; color: var(--color-text-soft); }
 .shelf-card-reading { color: var(--color-brand-strong); }
-.shelf-card:focus-visible, .shelf-card:active {
-  --shelf-title-color: var(--color-brand-strong); --arrow-opacity: 1; --arrow-offset: 0;
-}
-.shelf-card:active { --cover-offset: 2px; }
 .shelf-shortcut, .shelf-matches summary {
   min-height: 44px; padding-block: 6px; font-size: 14px; color: var(--color-brand-strong); cursor: pointer;
 }
@@ -92,7 +85,7 @@
 .series-list-header h2 span { margin-left: 3px; font-size: 13px; font-weight: 400; color: var(--color-text-soft); }
 .series-sort { display: flex; gap: 5px; }
 .series-sort button { min-height: 44px; padding-inline: 8px; color: var(--color-text-soft); font-size: 13px; }
-.series-sort button[aria-pressed="true"] { color: var(--color-brand-strong); font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+.series-sort button[aria-pressed="true"] { color: var(--color-brand-strong); font-weight: 700; }
 .series-episodes { display: grid; }
 .series-episodes > li { border-radius: 5px; padding-inline: 6px; margin-inline: -6px; }
 .series-episodes > li[data-reading-target] { background: var(--color-brand-soft); }
@@ -135,20 +128,11 @@
   .shelf-filter-fields { grid-template-columns: minmax(0, 1fr); }
 }
 @media (hover: hover) and (pointer: fine) {
-  .shelf-card:hover {
-    --cover-offset: -4px; --cover-shadow: 0 7px 14px #363f7221;
-    --arrow-opacity: 1; --arrow-offset: 0; --shelf-title-color: var(--color-brand-strong);
-  }
-  .shelf-caption h3 { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-  .shelf-caption h3 span {
-    display: inline-block; opacity: var(--arrow-opacity, 0); transform: translateX(var(--arrow-offset, -9px));
-    transition: opacity 170ms ease, transform 220ms cubic-bezier(.22,.8,.3,1);
-  }
-  .shelf-gallery-tools button:hover, .shelf-gallery-tools select:hover, .shelf-status button:hover,
+  .shelf-filter:hover, .shelf-status button:hover,
   .shelf-select:hover { background: var(--color-brand-soft); }
   .shelf-primary:hover, .shelf-resume-link:hover strong, .shelf-shortcut:hover,
   .series-restart:hover, .ending-next:hover { text-decoration: underline; text-underline-offset: 3px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .shelf-cover, .shelf-caption h3, .shelf-caption h3 span { transition: none; transform: none; }
+  .shelf-caption h3 { transition: none; }
 }

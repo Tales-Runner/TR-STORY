@@ -23,10 +23,11 @@ import {
   groupVisibleStories,
   type SeriesCardData,
 } from "@/lib/story-selectors";
-import { Discovery, CharacterPicker } from "./discovery";
+import { Discovery } from "./discovery";
+import { CharacterIntro, CharacterShelf } from "./character-shelf";
 import { getCharacters, matchingWork } from "@/lib/discovery";
 import { seriesPath } from "@/lib/series-pages";
-import { LibraryNav } from "./library-nav";
+import { LibraryNav, useSelectionLine } from "./library-nav";
 import { useHomeFilters } from "@/lib/use-home-filters";
 import { homeQuery, parseHomeFilters, readListReturn, rememberList } from "@/lib/list-navigation";
 import {
@@ -42,10 +43,13 @@ const STATUS_LABELS = { all: "", continue: "이어 읽기", unread: "안 읽음"
 export function HomeShell({ stories }: { stories: StoryListItem[] }) {
   const { filters, update, loaded: filtersLoaded } = useHomeFilters();
   const { q, year: yearFilter, series: seriesFilter, sort, view } = filters;
-  const current = filters.page ?? (homeQuery(filters) ? "stories" : "home");
+  const current = filters.page ?? (!filters.shelf && homeQuery(filters) ? "stories" : "home");
+  const cardOrder = current === "home" && filters.shelf !== "recent" ? "asc" : sort;
+  const viewRef = useSelectionLine<HTMLDivElement>(current + view);
   const [showFilters, setShowFilters] = useState(false);
   const { readIds, bookmarkIds, progress, lastReadAt, ready, storageError, toggleBookmark } = useReadStatus();
-  const entryRef = useReadingEntry<HTMLElement>("library", filtersLoaded ? current + view : null);
+  const position = current === "home" ? 0 : current === "characters" ? 3 : view === "series" ? 1 : 2;
+  const entryRef = useReadingEntry<HTMLElement>("library", filtersLoaded ? current + view : null, position);
   const series = useMemo(() => getStorySeries(stories), [stories]);
   const queue = useMemo(() => getReadingQueue(series, readIds, progress, lastReadAt),
     [series, readIds, progress, lastReadAt]);
@@ -63,7 +67,7 @@ export function HomeShell({ stories }: { stories: StoryListItem[] }) {
     bookmarkOnly: filters.status === "bookmark", ready, readIds, bookmarkIds, progress,
   }), [stories, filters.status, queue, yearFilter, seriesFilter, q, ready, readIds, bookmarkIds, progress]);
   const seriesCards = useMemo<SeriesCardData[]>(
-    () => getSeriesCards({ series, filtered, readIds, sort }), [series, filtered, readIds, sort]);
+    () => getSeriesCards({ series, filtered, readIds, sort: cardOrder }), [series, filtered, readIds, cardOrder]);
   const requested = splitEpisodeQuery(q);
   const activeConditions = [yearFilter !== "all" && yearFilter, seriesFilter !== "all" && seriesFilter,
     STATUS_LABELS[filters.status]].filter(Boolean);
@@ -71,13 +75,13 @@ export function HomeShell({ stories }: { stories: StoryListItem[] }) {
 
   function go(href: string) {
     const next = parseHomeFilters(href.slice(1));
-    update({ page: undefined, character: undefined, ...next }, true);
+    update({ page: undefined, character: undefined, shelf: undefined, ...next }, true);
     setShowFilters(false);
     window.scrollTo(0, 0);
   }
   function search(value: string) {
     if (current === "stories") update({ q: value, page: "stories" });
-    else update({ ...parseHomeFilters(""), page: "stories", character: undefined, q: value }, true);
+    else update({ ...parseHomeFilters(""), page: "stories", character: undefined, shelf: undefined, q: value }, true);
     window.scrollTo(0, 0);
   }
   // ── Infinite scroll (회차 뷰 전용) ──────────────────────────────────
@@ -158,19 +162,19 @@ export function HomeShell({ stories }: { stories: StoryListItem[] }) {
     <LibraryNav current={current} onSelect={go} query={q} onSearch={search} />
     <main ref={entryRef} className="shelf-main">
       {storageError && <p role="alert" className="my-3 text-sm">{storageError}</p>}
-      {current === "home" ? <Discovery series={series} cards={seriesCards} queue={queue} go={go} />
+      {current === "home" ? <Discovery series={series} cards={seriesCards} queue={queue} go={go}
+          choices={choices} shelf={filters.shelf} onShelf={(shelf) => update({ shelf })} />
         : current === "characters" && character ? <>
-          <h1 className="section-title">캐릭터별 이야기</h1>
-          <CharacterPicker choices={choices} selected={character.name}
-            choose={(name) => update({ character: name }, true)} />
+          <CharacterShelf choices={choices} selected={character.name} go={go} />
           <section key={character.name} className="character-results">
-            <div className="character-intro">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={character.portrait.thumbnail} alt="" width={560} height={316} referrerPolicy="no-referrer"/>
-              <h2>{character.name} <span>{character.episodes.length}편</span></h2>
-              <p>제목과 태그에 이름이 있는 회차를 공개 순으로 모았습니다.</p>
+            <CharacterIntro character={character} />
+            <div className="character-stories">
+              <div className="related-heading">
+                <h2>관련 회차 {character.episodes.length}편</h2>
+                <span>제목과 태그 기준</span>
+              </div>
+              <ol>{character.episodes.map(row)}</ol>
             </div>
-            <ol>{character.episodes.map(row)}</ol>
           </section>
         </> : <>
           <div className="catalog-heading">
@@ -178,14 +182,17 @@ export function HomeShell({ stories }: { stories: StoryListItem[] }) {
             <span role="status">{seriesCards.length}작품 {filtered.length}편</span>
           </div>
           <div className="catalog-tools">
-            <div className="view-switch" role="group" aria-label="목록 보기">
+            <div ref={viewRef} className="view-switch selection-line" role="group" aria-label="목록 보기">
               <button type="button" aria-pressed={view === "series"} onClick={() => update({ page: "stories", view: "series" }, true)}>작품별</button>
               <button type="button" aria-pressed={view === "episode"} onClick={() => update({ page: "stories", view: "episode" }, true)}>회차별</button>
             </div>
             <div className="shelf-gallery-tools">
-              <select aria-label="정렬" value={sort} onChange={(event) => update({ page: "stories", sort: event.target.value === "asc" ? "asc" : "desc" })}>
-                <option value="desc">최신순</option><option value="asc">오래된순</option>
-              </select>
+              <div className="series-sort" role="group" aria-label="정렬">
+                <button type="button" aria-pressed={sort === "asc"} onClick={() => update({ page: "stories", sort: "asc" })}>
+                  {view === "series" ? "첫 공개순" : "첫 회부터"}
+                </button>
+                <button type="button" aria-pressed={sort === "desc"} onClick={() => update({ page: "stories", sort: "desc" })}>최신순</button>
+              </div>
               <button type="button" className="shelf-filter" aria-expanded={showFilters} aria-controls="home-filters"
                 onClick={() => setShowFilters(!showFilters)}>
                 <svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" strokeWidth="1.5" fill="none" aria-hidden="true">
@@ -239,11 +246,11 @@ export function HomeShell({ stories }: { stories: StoryListItem[] }) {
               <button type="button" className="read-button" onClick={() => go("/?page=stories")}>전체 스토리 보기</button>
             </>}
           </section> : view === "series" ? (
-            <ul className="shelf-grid">{seriesCards.map((data, index) => <li key={data.id}>
-              <SeriesCard data={data} priority={index < 4} reading={queue.find((item) => item.work.id === data.id)}
+            <ul key={sort} className="shelf-grid sorted-list">{seriesCards.map((data, index) => <li key={data.id}>
+              <SeriesCard data={data} priority={index < 4} showYear reading={queue.find((item) => item.work.id === data.id)}
                 direct={!!requested} showMatches={!!requested || data.count < data.totalCount} />
             </li>)}</ul>
-          ) : <div className="episode-groups">{groups.map((group) => (
+          ) : <div key={sort} className="episode-groups sorted-list">{groups.map((group) => (
             <section key={group.label}>
               <h2>{group.label}</h2>
               <ol>{group.items.map(row)}</ol>

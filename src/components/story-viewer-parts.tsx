@@ -4,6 +4,8 @@ import Link from "next/link";
 import type { RefObject } from "react";
 import type { StoryDetail, StoryListItem } from "@/lib/types";
 import { formatDate, isSafeImageUrl, youtubeId } from "@/lib/format";
+import type { getRelatedWorks } from "@/lib/discovery";
+import { seriesPath } from "@/lib/series-pages";
 import { episodeTitleInSeries } from "@/lib/series";
 import { WebtoonImage } from "./webtoon-image";
 
@@ -183,6 +185,7 @@ export function ViewerEndCta({
   isRead,
   pendingPanel,
   seriesHref,
+  nextWork,
   seriesName,
 }: {
   storyId: number;
@@ -190,6 +193,7 @@ export function ViewerEndCta({
   isRead: boolean;
   pendingPanel: number | "loading" | null;
   seriesHref: string;
+  nextWork?: ReturnType<typeof getRelatedWorks>[number];
   seriesName: string;
 }) {
   return (
@@ -222,11 +226,21 @@ export function ViewerEndCta({
           </span>
           <span className="ending-arrow" aria-hidden="true">→</span>
         </Link>
+      ) : nextWork ? (
+        <Link href={seriesPath(nextWork.id)} prefetch={false} className="ending-next ending-preview">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={nextWork.cover} width={108} height={61} alt="" loading="lazy" referrerPolicy="no-referrer" />
+          <span>
+            <small>{nextWork.caption}</small>
+            <strong>{nextWork.label}</strong>
+          </span>
+          <span className="ending-arrow" aria-hidden="true">→</span>
+        </Link>
       ) : (
         <p className="text-sm text-white/70">마지막 회차입니다</p>
       )}
       <div className="flex items-center justify-center gap-3 pt-2">
-        <Link href={seriesHref} prefetch={false} className={next ? "ending-link" : "ending-next px-4"}>
+        <Link href={seriesHref} prefetch={false} className={next || nextWork ? "ending-link" : "ending-next px-4"}>
           {seriesName} 회차 목록
         </Link>
         <a

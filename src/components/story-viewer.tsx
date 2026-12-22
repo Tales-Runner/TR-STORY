@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { localListPath, readListReturn } from "@/lib/list-navigation";
 import { seriesForStory } from "@/lib/series";
+import type { getRelatedWorks } from "@/lib/discovery";
 import { seriesPath } from "@/lib/series-pages";
 import type { StoryDetail, StoryListItem } from "@/lib/types";
 import { useBodyScrollLock } from "@/lib/use-body-scroll-lock";
@@ -34,11 +35,13 @@ export function StoryViewer({
   siblings,
   yearLabel,
   nextPreloadImages,
+  nextWork,
 }: {
   story: StoryDetail;
   siblings: StoryListItem[];
   yearLabel: string;
   nextPreloadImages?: string[];
+  nextWork?: ReturnType<typeof getRelatedWorks>[number];
 }) {
   const router = useRouter();
   const idx = siblings.findIndex((s) => s.id === story.id);
@@ -293,6 +296,7 @@ export function StoryViewer({
             <ViewerEndCta
               storyId={story.id}
               next={next}
+              nextWork={nextWork}
               isRead={isRead}
               pendingPanel={pendingPanel}
               seriesHref={seriesPath(seriesId)}
@@ -331,7 +335,7 @@ export function StoryViewer({
         {showDrawer && (
           <EpisodeDrawer
             yearLabel={yearLabel}
-            episodes={siblings.slice().reverse()}
+            episodes={siblings}
             currentId={story.id}
             readIds={readIds}
             onSelect={goJump}

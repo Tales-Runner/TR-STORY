@@ -24,7 +24,7 @@ function playCoverEntry(element: HTMLElement, screen: Screen) {
   coverEntry = undefined;
   if (!entry || entry.pathname !== window.location.pathname || screen === "reader") return false;
 
-  const selector = screen === "series" ? ".series-art" : ".shelf-cover img";
+  const selector = screen === "series" ? ".series-art" : '.shelf-cover img:not([data-active="false"])';
   const image = Array.from(element.querySelectorAll<HTMLImageElement>(selector))
     .find((item) => item.src === entry.src);
   if (!image) return false;
@@ -55,18 +55,24 @@ export function useReadingEntry<T extends HTMLElement>(screen: Screen, key: stri
       coverEntry = undefined;
       return;
     }
-    if (playCoverEntry(element, screen)) return;
+    if (playCoverEntry(element, screen)) {
+      const details = element.querySelector(".series-info");
+      details?.animate([{ opacity: 0, translate: "0 16px" }, { opacity: 1, translate: "0 0" }],
+        { duration: 330, delay: 60, fill: "backwards", easing: "cubic-bezier(.2,.8,.2,1)" });
+      return;
+    }
 
     const tab = screen === "library" && from.screen === "library";
     const back = depth[screen] < depth[from.screen] ||
       (screen === "reader" && from.screen === screen && position < from.position);
-    const offset = tab ? "0 6px" : back ? "-16px 0" : "16px 0";
+    const reverse = tab ? position < from.position : back;
+    const offset = (reverse ? "-" : "") + (tab ? "32px" : "24px") + " 0";
     for (const animation of element.getAnimations()) {
       if (animation.id === "reading-entry") animation.cancel();
     }
     element.animate(
-      [{ translate: offset, opacity: 0.45 }, { translate: "0 0", opacity: 1 }],
-      { id: "reading-entry", duration: tab ? 210 : 260, easing: "cubic-bezier(.2,.8,.2,1)" }
+      [{ translate: offset, opacity: 0.25 }, { translate: "0 0", opacity: 1 }],
+      { id: "reading-entry", duration: tab ? 350 : 310, easing: "cubic-bezier(.2,.8,.2,1)" }
     );
   }, [screen, key, position]);
   return ref;

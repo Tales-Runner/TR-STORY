@@ -10,7 +10,7 @@ import { readListReturn, rememberList } from "@/lib/list-navigation";
 import type { StoryListItem } from "@/lib/types";
 import { useReadStatus } from "@/lib/use-read-status";
 import { useReadingEntry } from "@/lib/use-reading-entry";
-import { LibraryNav } from "./library-nav";
+import { LibraryNav, useSelectionLine } from "./library-nav";
 import { ReadingLink } from "./discovery";
 import { StoryRow } from "./home-shell-parts";
 import { ReadingBackup } from "./reading-backup";
@@ -27,7 +27,8 @@ export function MyPageShell({ stories }: { stories: StoryListItem[] }) {
   const [tab, setTab] = useState<Tab>("continue");
   const [legacyError, setLegacyError] = useState(false);
   const { readIds, bookmarkIds, progress, lastReadAt, entries, ready, storageError, refresh, toggleBookmark, toggleFavorite } = useReadStatus();
-  const entryRef = useReadingEntry<HTMLDivElement>("library", "records-" + tab);
+  const tabsRef = useSelectionLine<HTMLDivElement>(tab);
+  const entryRef = useReadingEntry<HTMLDivElement>("library", "records-" + tab, 4 + tabs.findIndex(([id]) => id === tab));
 
   useEffect(() => {
     function readTab() {
@@ -79,7 +80,7 @@ export function MyPageShell({ stories }: { stories: StoryListItem[] }) {
       if (href?.includes("/stories/") || href?.includes("/series/")) rememberList();
     }}>
       <h1 className="section-title">내 서재</h1>
-      <div role="group" aria-label="서재 목록" className="view-switch library-switch">
+      <div ref={tabsRef} role="group" aria-label="서재 목록" className="view-switch library-switch selection-line">
         {tabs.map(([id, title]) => <button type="button" key={id} aria-pressed={id === tab} onClick={() => {
           if (tab === id) return;
           window.history.pushState(null, "", window.location.pathname + (id === "continue" ? "" : "?tab=" + id));

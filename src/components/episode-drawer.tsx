@@ -1,9 +1,19 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { formatDate } from "@/lib/format";
+import { episodeTitleInSeries } from "@/lib/series";
+import type { SortOrder } from "@/lib/story-selectors";
 import { useFocusTrap } from "@/lib/use-focus-trap";
 import type { StoryListItem } from "@/lib/types";
+
+const orderKey = "tr-story-drawer-sort";
+
+function preferredOrder(): SortOrder {
+  try {
+    return sessionStorage.getItem(orderKey) === "desc" ? "desc" : "asc";
+  } catch { return "asc"; }
+}
 
 export function EpisodeDrawer({
   yearLabel,
@@ -22,15 +32,22 @@ export function EpisodeDrawer({
 }) {
   const rootRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  const titleId = `episode-drawer-title-${yearLabel}`;
+  const [sort, setSort] = useState(preferredOrder);
+  const displayed = sort === "asc" ? episodes : [...episodes].reverse();
+  const titleId = "episode-drawer-title";
 
-  useEffect(() => {
-    requestAnimationFrame(() => {
-      listRef.current
-        ?.querySelector('[data-current="true"]')
-        ?.scrollIntoView({ block: "center" });
-    });
-  }, []);
+  function changeOrder(order: SortOrder) {
+    if (listRef.current) listRef.current.scrollTop = 0;
+    setSort(order);
+    try { sessionStorage.setItem(orderKey, order); } catch { /* 현재 목록에서는 계속 정렬한다. */ }
+  }
+
+  useFocusTrap(true, rootRef);
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    const active = list?.querySelector<HTMLElement>('[aria-current="true"]');
+    if (list && active) list.scrollTop = active.offsetTop - (list.clientHeight - active.offsetHeight) / 2;
+  }, [currentId]);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -40,96 +57,38 @@ export function EpisodeDrawer({
     return () => document.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  useFocusTrap(true, rootRef);
-
   return (
-    <div
-      ref={rootRef}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby={titleId}
-      className="fixed inset-0 z-[80]"
-      onClick={onClose}
-    >
+    <div ref={rootRef} role="dialog" aria-modal="true" aria-labelledby={titleId}
+      className="fixed inset-0 z-[80]" onClick={onClose}>
       <div className="absolute inset-0 bg-black/60 animate-fade-in" />
-      <div
-        className="absolute bottom-0 left-0 right-0 max-h-[70vh] rounded-t-2xl bg-[#13101f] border-t border-white/10 overflow-hidden animate-slide-up"
-        style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="sticky top-0 z-10 bg-[#13101f] px-4 py-3 border-b border-white/5 flex items-center justify-between">
-          <div>
-            <h3 id={titleId} className="text-sm font-bold text-white/85">
-              {yearLabel}
-            </h3>
-            <p className="text-xs text-white/40">{episodes.length}편</p>
-          </div>
-          <button
-            onClick={onClose}
-            aria-label="회차 목록 닫기"
-            className="rounded-lg bg-white/5 px-3 py-1.5 text-xs text-white/60 hover:bg-white/10 min-h-[44px] flex items-center"
-          >
-            닫기
-          </button>
+      <div className="episode-drawer animate-slide-up" onClick={(e) => e.stopPropagation()}>
+        <div className="drawer-title">
+          <h3 id={titleId}>{yearLabel} <span>{episodes.length}편</span></h3>
+          <button type="button" onClick={onClose} aria-label="회차 목록 닫기">닫기</button>
         </div>
-        <div
-          ref={listRef}
-          className="overflow-y-auto max-h-[calc(70vh-56px)] p-2"
-        >
-          {episodes.map((ep, i) => {
+        {episodes.length > 1 && <div className="drawer-order" role="group" aria-label="회차 정렬">
+          <button type="button" aria-pressed={sort === "asc"} onClick={() => changeOrder("asc")}>첫 회부터</button>
+          <button type="button" aria-pressed={sort === "desc"} onClick={() => changeOrder("desc")}>최신순</button>
+        </div>}
+        <div ref={listRef} className="drawer-episodes">
+          {displayed.map((ep) => {
             const active = ep.id === currentId;
             const read = readIds.has(ep.id);
-            return (
-              <button
-                key={ep.id}
-                data-current={active}
-                onClick={() => {
-                  onSelect(ep.id);
-                  onClose();
-                }}
-                className={`w-full flex items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors ${
-                  active
-                    ? "bg-[var(--color-brand)]/20 border border-[var(--color-brand)]/40"
-                    : "hover:bg-white/5 border border-transparent"
-                }`}
-              >
-                <span
-                  className={`shrink-0 w-8 h-8 rounded-lg flex items-center justify-center text-xs font-bold ${
-                    active
-                      ? "bg-[var(--color-brand)] text-white"
-                      : "bg-white/5 text-white/40"
-                  }`}
-                >
-                  {episodes.length - i}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <p
-                      className={`text-sm truncate ${
-                        active
-                          ? "font-bold text-white"
-                          : read
-                            ? "text-white/50"
-                            : "text-white/85"
-                      }`}
-                    >
-                      {ep.subject}
-                    </p>
-                    {read && !active && (
-                      <span
-                        className="text-[10px] text-[var(--color-brand-soft)]/70 shrink-0"
-                        aria-label="읽음"
-                      >
-                        ✓
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-[11px] text-white/35">
-                    {formatDate(ep.openDt)}
-                  </p>
-                </div>
-              </button>
-            );
+            return <button type="button" key={ep.id} aria-current={active || undefined}
+              onClick={() => {
+                if (!active) onSelect(ep.id);
+                onClose();
+              }}>
+              {ep.thumbnail && (
+                /* eslint-disable-next-line @next/next/no-img-element */
+                <img src={ep.thumbnail} alt="" width={80} height={45} loading="lazy" referrerPolicy="no-referrer" />
+              )}
+              <span>
+                <strong>{episodeTitleInSeries(ep.subject, yearLabel)}</strong>
+                <small>{formatDate(ep.openDt)}</small>
+              </span>
+              {active ? <em>읽는 중</em> : read && <em>읽음</em>}
+            </button>;
           })}
         </div>
       </div>
