@@ -46,15 +46,7 @@ export function ViewerTopBar({
         aria-label="목록으로"
         className="shrink-0 rounded-lg p-2 text-white/70 hover:bg-white/10 min-h-[44px] min-w-[44px] flex items-center justify-center"
       >
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-          <path
-            d="M15 18l-6-6 6-6"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
+        <span className="text-sm">목록</span>
       </button>
       <div className="min-w-0 flex-1 px-2">
         <h1
@@ -134,11 +126,9 @@ export function ViewerMedia({
   onMarkRead: () => void;
   restoreThrough?: number;
 }) {
-  const hasVideo = story.images.some((img) => img.movieUrl);
-  const videoUrl = story.images.find((img) => img.movieUrl)?.movieUrl;
-  const vid = videoUrl ? youtubeId(videoUrl.trim()) : null;
+  const vid = story.category === 2 ? youtubeId(story.images[0]?.movieUrl) : null;
 
-  if (hasVideo && vid) {
+  if (vid) {
     return (
       <div className="p-4" onClick={(e) => e.stopPropagation()}>
         <div className="aspect-video rounded-xl overflow-hidden bg-black">
@@ -165,11 +155,12 @@ export function ViewerMedia({
   return (
     <div className="w-full">
       {story.images
-        .filter((img) => isSafeImageUrl(img.imageUrl))
-        .map((img, i) => (
+        .map((img) => img.imageUrl)
+        .filter(isSafeImageUrl)
+        .map((src, i) => (
           <WebtoonImage
             key={`${story.id}-${i}`}
-            src={img.imageUrl}
+            src={src}
             alt={`${story.subject} - ${i + 1}`}
             panel={i}
             priority={i < 2 || i <= restoreThrough}
@@ -224,7 +215,6 @@ export function ViewerEndCta({
             <small>다음 회차</small>
             <strong>{episodeTitleInSeries(next.subject, seriesName)}</strong>
           </span>
-          <span className="ending-arrow" aria-hidden="true">→</span>
         </Link>
       ) : nextWork ? (
         <Link href={seriesPath(nextWork.id)} prefetch={false} className="ending-next ending-preview">
@@ -234,7 +224,6 @@ export function ViewerEndCta({
             <small>{nextWork.caption}</small>
             <strong>{nextWork.label}</strong>
           </span>
-          <span className="ending-arrow" aria-hidden="true">→</span>
         </Link>
       ) : (
         <p className="text-sm text-white/70">마지막 회차입니다</p>
@@ -247,19 +236,10 @@ export function ViewerEndCta({
           href={`https://tr.game.onstove.com/archive/trstory/${storyId}`}
           target="_blank"
           rel="noreferrer noopener"
-          className="ending-link inline-flex items-center gap-1.5"
+          className="ending-link"
           title="STOVE 공식 페이지의 이 회차에서 댓글 보기"
         >
           공식 댓글
-          <svg width="11" height="11" viewBox="0 0 24 24" fill="none">
-            <path
-              d="M14 4h6v6M20 4l-9 9M19 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V6a1 1 0 011-1h5"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
         </a>
         {isRead && <span className="text-xs text-white/40">읽음</span>}
       </div>
@@ -315,15 +295,6 @@ export function ViewerBottomBar({
           <span className="text-[var(--color-brand-soft)]/80 shrink-0">
             {index + 1}/{siblings.length}
           </span>
-          <svg width="12" height="12" viewBox="0 0 24 24" fill="none">
-            <path
-              d="M19 9l-7 7-7-7"
-              stroke="currentColor"
-              strokeWidth={2}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-          </svg>
         </button>
       )}
       <div className="flex items-center justify-between px-2 pb-1.5">
@@ -337,7 +308,7 @@ export function ViewerBottomBar({
               : "text-white/15 cursor-not-allowed"
           }`}
         >
-          ← 이전
+          이전 화
         </button>
         <button
           onClick={onNext}
@@ -349,7 +320,7 @@ export function ViewerBottomBar({
               : "text-white/15 cursor-not-allowed"
           }`}
         >
-          다음 →
+          다음 화
         </button>
       </div>
     </div>

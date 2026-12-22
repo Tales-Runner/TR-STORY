@@ -6,7 +6,7 @@ import type React from "react";
 import Link from "next/link";
 import { episodeTitleInSeries, normalizeStoryText } from "@/lib/series";
 import { seriesPath } from "@/lib/series-pages";
-import { rememberReadingCover } from "@/lib/use-reading-entry";
+import { useCoverLink } from "@/lib/use-reading-entry";
 import { formatDate, parseHashTags } from "@/lib/format";
 import { PROGRESS } from "@/lib/progress";
 import { STORY_CATEGORY, STORY_CATEGORY_LABEL } from "@/lib/types";
@@ -28,37 +28,19 @@ export function FilterSelect({
 }) {
   const nonDefault = value !== "all";
   return (
-    <div className="relative min-w-0">
-      <select
-        aria-label={ariaLabel}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="shelf-select"
-        data-selected={nonDefault || undefined}
-      >
-        {options.map((o) => (
-          <option key={o.value} value={o.value}>
-            {o.label}
-          </option>
-        ))}
-      </select>
-      <svg
-        aria-hidden="true"
-        width="10"
-        height="10"
-        viewBox="0 0 16 16"
-        fill="none"
-        className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
-      >
-        <path
-          d="M4 6l4 4 4-4"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
-    </div>
+    <select
+      aria-label={ariaLabel}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      className="shelf-select"
+      data-selected={nonDefault || undefined}
+    >
+      {options.map((o) => (
+        <option key={o.value} value={o.value}>
+          {o.label}
+        </option>
+      ))}
+    </select>
   );
 }
 
@@ -80,35 +62,44 @@ function EpisodeShortcut({ story, label, action, direct }: {
       <span className="sr-only">{label} </span>
       {action && <strong>{action}</strong>}
       {direct ? <>{title} {story.category === STORY_CATEGORY.VIDEO || !story.hasImages ? "보기" : "읽기"}</> : <span>{title}</span>}
-      <span aria-hidden="true">{story.hasImages ? "→" : "↗"}</span>
     </Link>
   );
 }
 
-export function SeriesCard({ data, reading, showMatches, direct, priority, showYear }: {
+export function SortSelect({ series, sort, onChange, disabled = false }: {
+  series?: boolean;
+  sort: "asc" | "desc";
+  onChange: (sort: "asc" | "desc") => void;
+  disabled?: boolean;
+}) {
+  return <select className="story-sort" aria-label="정렬" value={sort} title="정렬 기준" disabled={disabled}
+    onChange={(event) => onChange(event.target.value === "desc" ? "desc" : "asc")}>
+    <option value="asc">{series ? "첫 공개순" : "공개순"}</option>
+    <option value="desc">최신순</option>
+  </select>;
+}
+
+export function SeriesCard({ data, reading, showMatches, direct, priority, compact }: {
   data: SeriesCardData;
   reading?: ReadingItem;
-  showYear?: boolean;
+  compact?: boolean;
   showMatches: boolean;
   direct?: boolean;
   priority: boolean;
 }) {
   const coverRef = useRef<HTMLImageElement>(null);
+  const openCover = useCoverLink();
   const href = seriesPath(data.id);
-  const videos = data.matches.filter((story) => story.category === STORY_CATEGORY.VIDEO).length;
-  const webtoons = data.count - videos;
   const [first, ...others] = data.matches;
   const start = reading?.story ?? data.matches.find((story) => story.hasImages);
   const action = reading ? (reading.kind === "resume" ? "이어 읽기" : "다음 회차")
     : start?.category === STORY_CATEGORY.VIDEO ? "영상 보기" : data.count === 1 ? "바로 읽기" : "첫 화 읽기";
-  const startYear = first?.openDt.slice(0, 4);
-  const endYear = data.latestDt.slice(0, 4);
-  const progress = data.readCount === data.totalCount ? "모두 읽음" : `${data.readCount}/${data.totalCount}편 읽음`;
+  const progress = data.readCount === data.totalCount ? "모두 읽음" : data.readCount + "편 읽음";
   return (
     <>
       <div className="shelf-tile">
         <Link href={href} prefetch={false} className="shelf-card"
-          onNavigate={() => rememberReadingCover(coverRef.current, href)}>
+          onNavigate={(event) => openCover(event, coverRef.current, href)}>
           <div className="shelf-cover">
             {data.representative.thumbnail && (
               /* eslint-disable-next-line @next/next/no-img-element */
@@ -120,17 +111,15 @@ export function SeriesCard({ data, reading, showMatches, direct, priority, showY
           <div className="shelf-caption">
             <h3>{data.label}</h3>
             <p className="shelf-card-meta">
-              {showYear && startYear && <span className="card-years">{startYear}{startYear !== endYear && "–" + endYear}년</span>}
-              {data.count < data.totalCount && <span>{data.totalCount}편 중 {data.count}편 일치</span>}
-              {data.count === data.totalCount && webtoons > 0 && <span>웹툰 {webtoons}편</span>}
-              {data.count === data.totalCount && videos > 0 && <span>영상 {videos}편</span>}
+              <span>총 {data.totalCount}편</span>
+              {data.count < data.totalCount && <span>{data.count}편 일치</span>}
               {data.readCount > 0 && <span className="shelf-card-reading">{progress}</span>}
             </p>
           </div>
         </Link>
         {!showMatches && start && <div className="cover-action">
-          <Link href={`/stories/${start.id}/${reading ? "" : "?start=1"}`} prefetch={false}>
-            <span className="sr-only">{data.label} </span>{action} <span aria-hidden="true">→</span>
+          <Link href={`/stories/${start.id}/`} prefetch={false}>
+            <span className="sr-only">{data.label} </span>{action}
           </Link>
         </div>}
       </div>
@@ -144,7 +133,7 @@ export function SeriesCard({ data, reading, showMatches, direct, priority, showY
             </details>
           )}
         </>
-      ) : reading && data.matches.some((s) => s.id === reading.story.id) ? (
+      ) : !compact && reading && data.matches.some((s) => s.id === reading.story.id) ? (
         <EpisodeShortcut story={reading.story} label={data.label} action={reading.kind === "resume" ? "이어서" : "다음 회차"} />
       ) : null}
     </>
@@ -240,7 +229,7 @@ export function StoryRow({
               className="absolute bottom-1 left-1.5 rounded-md bg-black/55 px-1 py-[1px] text-[9px] font-bold text-white"
               title="이 회차는 공식 페이지에서만 볼 수 있어요"
             >
-              ↗ 공식
+              공식
             </span>
           )}
           {progress > PROGRESS.NOISE_FLOOR && progress < PROGRESS.BAR_MAX && !read && (

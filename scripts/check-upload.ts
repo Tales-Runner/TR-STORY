@@ -21,9 +21,9 @@ export function checkUpload(tree: Entry[]) {
   collect(tree.length === 1 && tree[0].name === "src" ? tree[0].children ?? [] : tree, "");
   const excluded = [...files].filter((path) =>
     /^(?:out|\.next|node_modules|\.vercel|coverage|build|dist|output)\//.test(path) ||
-    /(?:^|\/)\.env|\.tsbuildinfo$/.test(path));
+    /(?:^|\/)\.env|(?:^|\/)\.git(?:\/|$)|\.tsbuildinfo$/.test(path));
   if (excluded.length) throw new Error(`배포 제외 대상 ${excluded.length}개 포함. 첫 경로 ${excluded[0]}`);
-  for (const path of ["package.json", "src/data/stories.json", "src/data/data-meta.json"]) {
+  for (const path of ["package.json", "src/data/stories.json", "src/data/data-meta.json", "src/data/character-profiles.json"]) {
     if (!files.has(path)) throw new Error(`배포 원본 누락: ${path}`);
   }
   return files.size;

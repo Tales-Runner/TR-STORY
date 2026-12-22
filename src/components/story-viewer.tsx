@@ -171,6 +171,7 @@ export function StoryViewer({
   useDocumentKeydown(
     useCallback(
       (e: KeyboardEvent) => {
+        if (e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
         // Don't capture keys while user is typing in a form control.
         const tag = (e.target as HTMLElement | null)?.tagName;
         if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
@@ -178,7 +179,7 @@ export function StoryViewer({
           if (showHelp) setShowHelp(false);
           else if (showDrawer) setShowDrawer(false);
           else goClose();
-        } else if (e.key === "?" || (e.shiftKey && e.key === "/")) {
+        } else if (!showDrawer && (e.key === "?" || (e.shiftKey && e.key === "/"))) {
           setShowHelp((v) => !v);
         } else if (
           (e.key === "ArrowLeft" || e.key === "j") &&

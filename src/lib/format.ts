@@ -38,15 +38,25 @@ export function parseHashTags(s: string): string[] {
 
 export function youtubeId(url: string | null | undefined): string | null {
   if (!url) return null;
-  const m = url.match(
-    /(?:youtube\.com\/(?:watch\?v=|embed\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/
-  );
-  return m ? m[1] : null;
+  try {
+    const { protocol, hostname, pathname, searchParams } = new URL(url);
+    if (protocol !== "https:") return null;
+    const host = hostname.replace(/^www\./, "");
+    let id: string | null = null;
+    if (host === "youtu.be") id = pathname.slice(1);
+    if (host === "youtube.com" || host === "m.youtube.com") {
+      id = pathname === "/watch" ? searchParams.get("v") : pathname.match(/^\/(?:embed|shorts)\/([^/]+)$/)?.[1] ?? null;
+    }
+    return id && /^[\w-]{11}$/.test(id) ? id : null;
+  } catch {
+    return null;
+  }
 }
 
 const ALLOWED_IMAGE_HOSTS = ["trimage.rhaon.co.kr", "rhaon.co.kr"];
 
-export function isSafeImageUrl(url: string): boolean {
+export function isSafeImageUrl(url: string | null): url is string {
+  if (!url) return false;
   try {
     const parsed = new URL(url);
     return (

@@ -14,10 +14,10 @@ vi.mock("node:fs", async (importOriginal) => {
 
 const item = {
   id: 1, subject: "회차", category: 1, categoryName: null,
-  openYearType: null, openDt: "20260204", hashTagSubject: "웹툰", thumbnail: "a.jpg",
+  openYearType: null, openDt: "20260204", hashTagSubject: "웹툰", thumbnail: "https://trimage.rhaon.co.kr/a.jpg",
 };
 const list = { totalCount: 1, list: [{ openYear: "2026년", itemList: [item] }] };
-const panel = { itemId: 1, id: 1, imageUrl: "a.jpg", movieUrl: null, viewOrder: 1, comments: "" };
+const panel = { itemId: 1, id: 1, imageUrl: item.thumbnail, movieUrl: null, viewOrder: 1, comments: "" };
 const detail = { info: { subject: "회차", openDt: "20260204", hashTagSubject: "웹툰", itemList: [panel] } };
 const response = (result: unknown) => new Response(JSON.stringify({ resCd: "0000", result }));
 
@@ -44,12 +44,19 @@ describe("snapshot validation", () => {
   });
 
   it("allows video panels with null image and ordering fields", () => {
-    expect(() => validateDetail({ info: { ...detail.info, itemList: [{ ...panel, imageUrl: null, movieUrl: "https://youtu.be/example", viewOrder: null }] } }, 1)).not.toThrow();
+    for (const movieUrl of ["https://youtu.be/qCWsqsKL8VY", "https://www.youtube.com/watch?t=3&v=qCWsqsKL8VY"]) {
+      expect(() => validateDetail({ info: { ...detail.info, itemList: [{ ...panel, imageUrl: null, movieUrl, viewOrder: null }] } }, 1)).not.toThrow();
+    }
   });
 
   it("rejects empty and unrenderable details", () => {
     expect(() => validateDetail({ info: { ...detail.info, itemList: [] } }, 1)).toThrow("빈 패널");
     expect(() => validateDetail({ info: { ...detail.info, itemList: [{ ...panel, imageUrl: null }] } }, 1)).toThrow("모두 없음");
+    expect(() => validateDetail({ info: { ...detail.info, itemList: [{ ...panel, imageUrl: "https://example.org/a" }] } }, 1)).toThrow("이미지 주소");
+    for (const movieUrl of ["https://notyoutube.com/watch?v=qCWsqsKL8VY", "https://youtu.be/example", "https://youtu.be/qCWsqsKL8VYX"]) {
+      const video = { ...panel, imageUrl: null, movieUrl, viewOrder: null };
+      expect(() => validateDetail({ info: { ...detail.info, itemList: [video] } }, 1)).toThrow("영상");
+    }
   });
 });
 
@@ -70,6 +77,14 @@ describe("refresh integrity", () => {
     vi.useFakeTimers();
   });
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  it("원본은 정렬해도 저장된 파일에서 뒤집힌 패널 순서는 통과시키지 않는다", () => {
+    seed(1, 2);
+    const images = [{ ...panel, viewOrder: 2 }, panel];
+    expect(() => validateDetail({ info: { ...detail.info, itemList: images } }, 1)).not.toThrow();
+    writeFileSync(join(dir, "stories.json"), JSON.stringify([{ ...item, openYear: "2026년", images }]));
+    expect(() => checkSnapshot(dir)).toThrow("순번");
+  });
 
   it("보유 회차가 새 ID로 대체되면 편수가 같아도 두 파일을 보존한다", async () => {
     const original = seed(2, 1);

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { homeQuery, parseHomeFilters, type HomeFilters } from "./list-navigation";
+import { homeQuery, parseHomeFilters, updateHomeFilters, type HomeFilters } from "./list-navigation";
 
 export function useHomeFilters() {
   const [filters, setFilters] = useState(() => parseHomeFilters(""));
@@ -20,7 +20,7 @@ export function useHomeFilters() {
   }, []);
 
   const update = useCallback((patch: Partial<HomeFilters>, push = false) => {
-    const next = { ...current.current, ...patch };
+    const next = updateHomeFilters(current.current, patch);
     current.current = next;
     const href = window.location.pathname + homeQuery(next);
     if (href !== window.location.pathname + window.location.search) {

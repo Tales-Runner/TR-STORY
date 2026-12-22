@@ -2,6 +2,9 @@
 @import "./story-shelf.css";
 @import "./discovery.css";
 @import "./browsing.css";
+@import "./home.css";
+@import "./featured.css";
+@import "./cover-motion.css";
 
 @font-face {
   font-family: "Paperlogy";

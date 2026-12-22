@@ -41,7 +41,7 @@ export default function PrivacyPage() {
           href="/"
           className="inline-flex items-center gap-1 text-xs text-[var(--color-text-soft)] hover:text-[var(--color-brand)]"
         >
-          ← 홈으로
+          스토리 목록
         </Link>
         <h1 className="mt-3 text-2xl font-bold text-[var(--color-text)]">
           개인정보 처리 안내

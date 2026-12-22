@@ -1,11 +1,24 @@
 import { describe, expect, it } from "vitest";
 import stories from "../data/stories.json";
+import { fetchStoryDetail, fetchStoryList } from "./api";
 import { absoluteSiteUrl, normalizeSiteUrl } from "./site-url";
 import { getSeriesPages, seriesPath } from "./series-pages";
 import { episodeTitleInSeries } from "./series";
 import { localListPath } from "./list-navigation";
 
 describe("searchable routes across deployment hosts", () => {
+  it("목록과 상세는 웹툰과 영상의 열람 가능 여부가 같고 목록에는 패널을 싣지 않는다", async () => {
+    const list = await fetchStoryList();
+    expect(list).toHaveLength(stories.length);
+    for (const entry of list) {
+      expect(entry).not.toHaveProperty("images");
+      const detail = await fetchStoryDetail(entry.id);
+      expect(detail?.hasImages).toBe(entry.hasImages);
+      expect(detail?.images.length).toBeGreaterThan(0);
+    }
+    expect(await fetchStoryDetail(-1)).toBeNull();
+  });
+
   it("preserves the Pages prefix and supports a root-domain deployment", () => {
     expect(absoluteSiteUrl("https://tales-runner.github.io/TR-STORY/", "/stories/260/"))
       .toBe("https://tales-runner.github.io/TR-STORY/stories/260/");

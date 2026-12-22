@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { fetchStoryList } from "@/lib/api";
 import { getSeriesPages, seriesDescription, seriesPath } from "@/lib/series-pages";
 import { SITE_NAME, siteUrl } from "@/lib/constants";
-import { getRelatedWorks, seriesInfo } from "@/lib/discovery";
+import { getRelatedWorks } from "@/lib/discovery";
 import { SeriesShell } from "@/components/series-shell";
 import { JsonLd } from "@/components/json-ld";
 
@@ -50,6 +50,6 @@ export default async function SeriesPage({ params }: { params: Promise<{ slug: s
         itemListElement: episodes.map((story, index) => ({ "@type": "ListItem", position: index + 1,
           name: story.subject, url: siteUrl(`/stories/${story.id}/`) })) } }} />
     <SeriesShell label={label} cover={representative.thumbnail} stories={episodes} favoriteId={representative.id}
-      info={seriesInfo({ id, label, episodes, representative })} related={getRelatedWorks(works, id)} />
+      related={getRelatedWorks(works, id)} />
   </>;
 }

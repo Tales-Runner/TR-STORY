@@ -1,7 +1,6 @@
 export interface HomeFilters {
-  page?: "stories" | "characters";
+  page?: "characters";
   character?: string;
-  shelf?: "recent" | "chaos";
   q: string;
   year: string;
   series: string;
@@ -14,34 +13,52 @@ export function parseHomeFilters(search: string): HomeFilters {
   const params = new URLSearchParams(search);
   const series = params.get("series") || "all";
   const status = params.get("status");
-  const shelf = params.get("shelf");
+  // 이전 홈에서 공유한 묶음도 같은 목록의 정렬과 검색으로 연다.
+  const shelf = params.size === 1 ? params.get("shelf") : null;
   return {
-    ...(params.size === 1 && (shelf === "recent" || shelf === "chaos") ? { shelf } : {}),
     ...(params.get("page") === "characters"
-      ? { page: "characters" as const, character: params.get("character") || "라라" }
-      : params.get("page") === "stories" ? { page: "stories" as const } : {}),
-    q: params.get("q") ?? "",
+      ? { page: "characters" as const, character: params.get("character") || undefined }
+      : {}),
+    q: shelf === "chaos" ? "카오스" : params.get("q") ?? "",
     year: params.get("year") || "all",
     series,
     status: status === "continue" || status === "unread" || status === "bookmark" ? status : "all",
-    sort: params.get("sort") === "asc" || (!params.has("sort") && series !== "all") ? "asc" : "desc",
+    sort: params.get("sort") === "desc" || shelf === "recent" ? "desc" : "asc",
     view: params.get("view") === "episode" || (!params.has("view") && series !== "all") ? "episode" : "series",
   };
 }
 
+export function updateHomeFilters(current: HomeFilters, patch: Partial<HomeFilters>): HomeFilters {
+  const next = { ...current, ...patch };
+  // 탭이나 검색 조건을 바꿔도 이전에 고른 인물이 공유 주소에 되살아나지 않게 한다.
+  const changed = current.q !== next.q || current.series !== next.series ||
+    current.year !== next.year || current.status !== next.status;
+  if (next.page !== "characters" || (changed && !("character" in patch))) {
+    next.character = undefined;
+  }
+  return next;
+}
+
 export function homeQuery(filters: HomeFilters): string {
   const params = new URLSearchParams();
-  if (filters.shelf && !filters.page) params.set("shelf", filters.shelf);
   if (filters.page) params.set("page", filters.page);
   if (filters.page === "characters" && filters.character) params.set("character", filters.character);
   if (filters.q) params.set("q", filters.q);
   if (filters.year !== "all") params.set("year", filters.year);
   if (filters.series !== "all") params.set("series", filters.series);
   if (filters.status !== "all") params.set("status", filters.status);
-  if (filters.sort !== "desc" || filters.series !== "all") params.set("sort", filters.sort);
+  if (filters.sort === "desc" || filters.series !== "all") params.set("sort", filters.sort);
   if (filters.view !== "series" || filters.series !== "all") params.set("view", filters.view);
   const query = params.toString();
   return query ? `?${query}` : "";
+}
+
+export function browseTitle(path: string) {
+  if (path.startsWith("/me/")) return "내 서재";
+  const { q, page, character } = parseHomeFilters(new URL(path, "https://local.invalid").search);
+  if (q) return `‘${q}’ 검색 결과`;
+  if (page === "characters") return character ? `${character} 이야기` : "캐릭터별 이야기";
+  return "전체 스토리";
 }
 
 const RETURN_KEY = "tr-story-list-return";
@@ -50,7 +67,7 @@ let listOpenedHere = false;
 export interface ListReturn { href: string; scrollY: number; visibleCount: number }
 
 export function localListPath(href: string, basePath: string): string | null {
-  if (!href.startsWith("/") || href.startsWith("//")) return null;
+  if (!href.startsWith("/") || href.startsWith("//") || href.includes("\\")) return null;
   const url = new URL(href, "https://local.invalid");
   if (url.origin !== "https://local.invalid") return null;
   const localPath = url.pathname.slice(basePath.length);

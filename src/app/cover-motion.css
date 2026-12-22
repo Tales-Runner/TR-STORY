@@ -1,0 +1,65 @@
+/* 작품 영역만 전환한다. 목록에서 누른 자리가 열리고 닫히는 기준이다. */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-cover] {
+    --cover-time: 460ms;
+    --cover-curve: cubic-bezier(.38, .08, .62, .92);
+  }
+  /* 전환용 이미지가 새 화면의 링크를 가로채지 않게 한다. */
+  html[data-cover]::view-transition { pointer-events: none; }
+  html[data-cover] .shelf-header { view-transition-name: library-bar; }
+  html[data-cover] .selection-line::after { transition: none; }
+  html[data-cover] .series-page { view-transition-name: work-body; }
+  html[data-cover]::view-transition-group(library-bar) { z-index: 3; animation: none; }
+  html[data-cover]::view-transition-old(library-bar) { display: none; }
+  html[data-cover]::view-transition-new(library-bar) { animation: none; mix-blend-mode: normal; }
+
+  html[data-cover]::view-transition-group(chosen-cover) {
+    z-index: 2;
+    overflow: clip;
+    border-radius: 6px;
+    animation-duration: var(--cover-time);
+    animation-timing-function: var(--cover-curve);
+  }
+  html[data-cover]::view-transition-old(chosen-cover),
+  html[data-cover]::view-transition-new(chosen-cover) {
+    height: 100%;
+    object-fit: cover;
+    animation-duration: var(--cover-time);
+    animation-timing-function: var(--cover-curve);
+  }
+  html[data-cover]::view-transition-group(work-body) { animation: none; z-index: 1; }
+  html[data-cover]::view-transition-image-pair(work-body) {
+    background: white;
+    transform-origin: 0 0;
+    animation: expand-work var(--cover-time) var(--cover-curve) both, open-paper var(--cover-time) linear both;
+  }
+  html[data-cover]::view-transition-old(work-body),
+  html[data-cover]::view-transition-new(work-body) {
+    mix-blend-mode: normal;
+    animation: reveal-work var(--cover-time) linear both;
+  }
+  html[data-cover]::view-transition-image-pair(root) { background: white; }
+  html[data-cover]::view-transition-old(root),
+  html[data-cover]::view-transition-new(root) {
+    mix-blend-mode: normal;
+    animation: recede-shelf var(--cover-time) linear both;
+  }
+  html[data-cover="open"]::view-transition-new(root),
+  html[data-cover="close"]::view-transition-old(root) { display: none; }
+  html[data-cover="close"]::view-transition-new(root),
+  html[data-cover="close"]::view-transition-old(work-body),
+  html[data-cover="close"]::view-transition-image-pair(work-body) { animation-direction: reverse; }
+}
+@keyframes expand-work { from { transform: var(--work-start); } to { transform: none; } }
+@keyframes reveal-work {
+  0%, 16% { opacity: 0; }
+  45%, 100% { opacity: 1; }
+}
+@keyframes open-paper {
+  0% { clip-path: inset(var(--cover-origin) round 8px); animation-timing-function: ease-out; }
+  26%, 100% { clip-path: inset(0 round 10px); }
+}
+@keyframes recede-shelf {
+  0%, 8% { opacity: 1; }
+  72%, 100% { opacity: 0; }
+}

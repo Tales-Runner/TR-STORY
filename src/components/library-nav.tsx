@@ -1,15 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
-const destinations = [
-  ["home", "홈", "/"],
-  ["stories", "스토리", "/?page=stories&sort=asc"],
-  ["characters", "캐릭터", "/?page=characters"],
-  ["records", "내 서재", "/me/"],
-] as const;
-export type LibraryPage = typeof destinations[number][0];
+type LibraryPage = "stories" | "records";
 
 // 실제 글자 너비로 표시선을 이동한다. 웹폰트 로딩과 화면 회전에도 위치를 맞춘다.
 export function useSelectionLine<T extends HTMLElement>(selected: string) {
@@ -38,34 +32,74 @@ export function LibraryNav({ current, onSelect, query = "", onSearch }: {
   query?: string;
   onSearch?: (query: string) => void;
 }) {
-  const nav = useSelectionLine<HTMLElement>(current);
+  // 검색어가 있으면 주소나 뒤로 가기로 들어와도 검색창을 표시한다.
+  const [editingEmpty, setEditingEmpty] = useState(false);
+  const [draft, setDraft] = useState("");
   const input = useRef<HTMLInputElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const value = onSearch ? query : draft;
+  const change = onSearch ?? setDraft;
+  const expanded = editingEmpty || !!value;
+
+  useLayoutEffect(() => {
+    if (editingEmpty) input.current?.focus();
+  }, [editingEmpty]);
+
   const go = (href: string) => onSelect ? (e: { preventDefault(): void }) => {
     e.preventDefault();
+    setEditingEmpty(false);
     onSelect(href);
   } : undefined;
 
+  function clear() {
+    setEditingEmpty(true);
+    change("");
+    input.current?.focus();
+  }
+
+  function close() {
+    if (value) change("");
+    setEditingEmpty(false);
+    requestAnimationFrame(() => trigger.current?.focus({ preventScroll: true }));
+  }
+
   return <header className="shelf-header">
     <div className="shelf-bar">
-      <Link className="shelf-brand" href="/" onNavigate={go("/")}>
+      <Link className="shelf-brand" href="/" onNavigate={go("/")}
+        aria-current={current === "stories" && onSelect ? "page" : undefined}>
         테런 스토리
       </Link>
-      <nav ref={nav} className="shelf-tools selection-line" aria-label="주요 탐색">
-        {destinations.map(([key, label, href]) =>
-          <Link key={key} className="shelf-tab" href={href} prefetch={false}
-            onNavigate={key === "records" ? undefined : go(href)}
-            aria-current={key === current ? "page" : undefined}>{label}</Link>)}
+      <nav className="shelf-tools" aria-label="주요 탐색" hidden={expanded}>
+        <Link className="shelf-tab" href="/me/" prefetch={false}
+          aria-current={current === "records" ? "page" : undefined}>내 서재</Link>
+        <button ref={trigger} type="button" aria-label="검색" className="search-trigger"
+          aria-controls="story-search" aria-expanded={expanded} onClick={() => setEditingEmpty(true)}>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+            <circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/>
+          </svg>
+        </button>
       </nav>
-      <form className="shelf-search" role="search" method="get" action={(process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/"}
-        onSubmit={onSearch ? (e) => { e.preventDefault(); input.current?.blur(); } : undefined}>
+      <form id="story-search" className="shelf-search" role="search" hidden={!expanded}
+        method="get" action={(process.env.NEXT_PUBLIC_BASE_PATH ?? "") + "/"}
+        onKeyDown={(event) => {
+          if (event.key !== "Escape" || event.nativeEvent.isComposing) return;
+          event.preventDefault();
+          if (value) clear();
+          else close();
+        }}
+        onSubmit={(event) => {
+          if (value.trim() && !onSearch) return;
+          event.preventDefault();
+          if (value.trim()) input.current?.blur();
+          else close();
+        }}>
         <input ref={input} type="search" name="q" placeholder="작품, 캐릭터, 회차 검색" aria-label="작품, 캐릭터, 회차 검색"
-          {...(onSearch ? { value: query, onChange: (e) => onSearch(e.target.value) } : {})} />
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-          <circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/>
-        </svg>
-        {onSearch && query && <button type="button" aria-label="검색어 지우기" onClick={() => { onSearch(""); input.current?.focus(); }}>
-          <svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" strokeWidth="1.5" aria-hidden="true"><path d="M3 3l10 10M3 13L13 3"/></svg>
-        </button>}
+          value={value} onChange={(e) => {
+            setEditingEmpty(!e.target.value);
+            change(e.target.value);
+          }} />
+        {value && <button type="button" aria-label="검색어 지우기" onClick={clear}>지우기</button>}
+        <button type="button" onClick={close}>취소</button>
       </form>
     </div>
   </header>;

@@ -1,57 +1,87 @@
 /* 홈, 작품 목록, 작품 상세에서 같은 탐색 위치를 유지한다. */
-.story-home { --ink: #363f72; --subtle: #686b7c; --wash: #f2f4fa; --ease: cubic-bezier(.22,.75,.28,1); }
+.story-home { --bar-height: 68px; --ink: #363f72; --subtle: #686b7c; --wash: #f2f4fa; --ease: cubic-bezier(.32,.16,.32,1); }
 .story-home :where(button,select,summary) { cursor: pointer; }
 .story-home :where(h1,h2,h3,strong,button) { word-break: keep-all; overflow-wrap: anywhere; }
 .story-home :where(button,a) { -webkit-tap-highlight-color: transparent; }
 .shelf-header { position: sticky; top: 0; z-index: 5; background: #fff; }
-.shelf-bar, .shelf-brand, .shelf-tools, .shelf-tab, .shelf-filter, .view-switch { display: flex; align-items: center; }
-.shelf-bar { gap: clamp(18px, 4.5vw, 60px); min-height: 76px; }
-.shelf-brand { transform: skewX(-6deg); color: var(--ink); font-size: clamp(21px,2.2vw,27px); font-weight: 700; letter-spacing: -.075em; white-space: nowrap; }
-.shelf-tools { gap: clamp(18px, 2.7vw, 38px); }
-.shelf-tab, .view-switch button { position: relative; min-height: 44px; font-size: 16px; font-weight: 500; white-space: nowrap; letter-spacing: -.035em; color: var(--subtle); }
+.shelf-bar, .shelf-brand, .shelf-tools, .shelf-tab, .shelf-search, .view-switch {
+  display: flex;
+  align-items: center;
+}
+.shelf-bar { height: var(--bar-height); justify-content: space-between; gap: 24px; }
+.shelf-bar [hidden] { display: none; }
+.shelf-brand {
+  min-height: 44px;
+  white-space: nowrap;
+  font-size: clamp(21px, 2.2vw, 26px);
+  letter-spacing: -.055em;
+  font-weight: 700;
+  color: var(--ink);
+}
+.shelf-tools { gap: clamp(18px, 3vw, 32px); }
+.shelf-tab, .view-switch button {
+  min-height: 44px;
+  white-space: nowrap;
+  font-size: 16px;
+  font-weight: 500;
+  letter-spacing: -.03em;
+}
+.view-switch button { color: var(--subtle); }
 .shelf-tab[aria-current], .view-switch [aria-pressed="true"] { font-weight: 700; color: var(--ink); }
-.shelf-search { position: relative; margin-left: auto; width: min(30%, 304px); }
-.shelf-search input { width: 100%; height: 42px; padding: 0 36px 0 39px; border-radius: 8px; background: #f4f5f8; font-size: 14px; }
-.shelf-search input::placeholder { color: var(--subtle); }
+.search-trigger { display: grid; place-items: center; width: 44px; height: 44px; margin-inline: -6px -10px; }
+.shelf-search {
+  flex: 1;
+  max-width: 540px;
+  min-width: 0;
+  gap: 12px;
+}
+.shelf-search input {
+  min-width: 0;
+  flex: 1;
+  height: 44px;
+  font-size: 16px;
+  caret-color: var(--ink);
+}
 .shelf-search input::-webkit-search-cancel-button { appearance: none; }
-.shelf-search > svg { position: absolute; top: 50%; left: 13px; transform: translateY(-50%); color: var(--subtle); pointer-events: none; }
-.shelf-search button { display: grid; place-items: center; position: absolute; inset: 0 0 0 auto; width: 40px; color: var(--ink); }
+.shelf-search input::placeholder { color: var(--subtle); }
+.shelf-search button { min-height: 44px; min-width: 44px; font-size: 14px; color: var(--subtle); white-space: nowrap; }
+.shelf-search button:last-child { color: var(--ink); font-weight: 500; margin-right: -8px; }
+@media (max-width: 799px) {
+  .story-home { --bar-height: 60px; }
+  .shelf-tab { font-size: 15px; }
+}
+@media (max-width: 600px) {
+  .story-home { --bar-height: 55px; }
+  .shelf-bar { gap: 12px; }
+  .shelf-brand { font-size: 20px; }
+  .shelf-tools { gap: 15px; }
+  .shelf-tab { font-size: 14px; min-width: 44px; justify-content: center; }
+  .search-trigger svg { width: 20px; height: 20px; }
+  .shelf-bar:has(.shelf-search:not([hidden])) .shelf-brand { display: none; }
+  .shelf-search { gap: 7px; max-width: none; }
+  .shelf-search input::placeholder { font-size: 14px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .shelf-search:not([hidden]) { animation: fade-in 160ms ease-out; }
+}
 
-/* 작품 원화와 문장이 각각 한 번씩 보이도록 분리한다. */
-.featured { display: grid; grid-template-columns: minmax(0, 1.65fr) minmax(305px, 1fr); align-items: stretch; gap: clamp(26px, 4.6vw, 62px); }
-.featured-art { position: relative; display: block; align-self: center; border-radius: 9px; touch-action: pan-y pinch-zoom; }
-.featured-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; opacity: 0; }
-.featured-art img[data-active="true"] { opacity: 1; z-index: 1; }
-.featured-info { position: relative; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; padding-block: 4px; }
-.work-info { display: flex; align-items: center; gap: 14px; color: var(--subtle); font-size: 14px; white-space: pre-wrap; font-variant-numeric: tabular-nums; }
-.work-info span:first-child { font-weight: 700; color: var(--ink); }
-.featured-copy h1 { margin: 12px 0 14px; font-size: clamp(32px, 4.1vw, 50px); font-weight: 700; line-height: 1.16; letter-spacing: -.055em; }
-.featured-copy blockquote { text-wrap: balance; font-size: clamp(15px, 1.6vw, 18px); color: #545664; word-break: keep-all; line-height: 1.65; }
-.featured-actions { display: flex; align-items: center; gap: 26px; margin-top: clamp(14px, 2vw, 26px); }
 .read-button, .library-empty > a, .series-read-action {
   display: inline-flex; justify-content: center; align-items: center; min-height: 46px; gap: 14px;
   font-size: 15px; border-radius: 7px; padding: 10px 21px; background: var(--ink); color: white; font-weight: 700;
 }
-.featured-actions a + a, .browse-back, .library-link, .collection-heading a { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; color: var(--subtle); font-size: 14px; font-weight: 500; }
-.collection { margin-top: clamp(24px,3.6vw,44px); }
-.collection-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
-.collection-heading h2, .home-shelves button, .character-intro h2 { font-weight: 700; font-size: clamp(20px, 2.2vw, 25px); letter-spacing: -.045em; }
-.collection-heading a span { font: 22px/1 Arial,sans-serif; }
-.collection .shelf-grid { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 24px 18px; }
+.browse-back, .library-link { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; color: var(--subtle); font-size: 14px; font-weight: 500; }
+.character-intro h2 { font-weight: 700; font-size: clamp(20px, 2.2vw, 25px); letter-spacing: -.045em; }
 .shelf-resume-link { min-width: 0; }
 .shelf-resume-link img { width: min(27%,92px); }
 .shelf-resume-caption span + span { white-space: nowrap; }
 /* 작품과 회차는 목록 안에서 전환한다. */
 .section-title, .reading-library h1 { letter-spacing: -.045em; line-height: 1.3; font-weight: 700; font-size: clamp(24px, 2.8vw, 32px); }
-.catalog-heading, .catalog-tools { display: flex; gap: 12px; align-items: center; }
-.catalog-heading span { font-size: 14px; color: var(--subtle); font-weight: 400; letter-spacing: 0; }
-.catalog-tools { margin: 12px 0 22px; }
+.catalog-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 0 12px; margin-bottom: 14px; }
 .view-switch { gap: 22px; }
-.shelf-filter { cursor: pointer; min-height: 44px; color: var(--subtle); }
-.shelf-filter[aria-expanded="true"], .shelf-status [aria-pressed="true"] { color: var(--ink); font-weight: 700; background: var(--wash); }
+.shelf-status [aria-pressed="true"] { color: var(--ink); font-weight: 700; background: var(--wash); }
 .shelf-shortcut { word-break: keep-all; }
 .direct-episode { width: 100%; margin-top: 12px; word-break: keep-all; }
-.shelf-shortcut span:nth-last-child(2) { flex-basis: 48px; }
+.shelf-shortcut span:last-child { flex-basis: 48px; }
 .episode-groups, .series-page, .reading-library { max-width: 916px; margin-inline: auto; }
 .episode-groups section { margin-bottom: 24px; }
 .episode-groups h2, .history-day h2 { color: var(--ink); font-weight: 700; }
@@ -59,9 +89,9 @@
 .reading-library { max-width: 750px; padding-top: 22px; }
 .browse-back { max-width: 100%; }
 .browse-back span:last-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.series-list-header { top: 76px; }
+.series-list-header { top: var(--bar-height); }
 .work-title, .favorite-button { display: flex; align-items: center; }
-.work-title { margin-top: 8px; gap: 14px; justify-content: space-between; }
+.work-title { gap: 14px; justify-content: space-between; }
 .favorite-button { gap: 6px; color: var(--subtle); flex-shrink: 0; justify-content: center; min-height: 44px; min-width: 56px; font-size: 14px; }
 .favorite-button[aria-pressed="true"] { color: var(--ink); font-weight: 700; }
 .series-read-action { gap: 9px; font-size: 14px; padding-inline: 14px; }
@@ -84,48 +114,22 @@
 .library-empty h2 { font-size: 20px; font-weight: 700; }
 .library-empty p { font-size: 14px; color: var(--subtle); margin: 8px 0 24px; }
 @media (max-width: 799px) {
-  .shelf-bar { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 18px; padding: 10px 0 6px; }
-  .shelf-search { grid-area: 1 / 2; width: 100%; max-width: 360px; }
-  .shelf-search input { height: 40px; font-size: 16px; padding-inline: 32px 12px; }
-  .shelf-search input::placeholder { font-size: 13px; }
-  .shelf-search:has(button) input { padding-right: 33px; }
-  .shelf-search > svg { left: 9px; width: 16px; }
-  .shelf-tools { grid-column: 1 / -1; gap: 12px; justify-content: space-between; }
-  .shelf-tab { justify-content: center; padding: 0 6px; font-size: 16px; min-width: 44px; }
-  .series-list-header { top: 104px; }
-  .featured { grid-template-columns: minmax(0, 1fr); gap: 16px; }
-  .featured-info { padding: 0; }
-  .featured-copy h1 { font-size: clamp(26px, 5.5vw, 34px); margin: 5px 0; }
-  .featured-actions { margin-top: 16px; gap: 20px; }
-  .collection .shelf-grid { grid-template-columns: repeat(2, minmax(0,1fr)); gap: 22px 14px; }
   .library-switch { justify-content: space-between; gap: 0; }
   .library-switch button { font-size: 15px; }
   .history-day time { display: none; }
   .related-works { gap: 16px; }
-  .catalog-tools { margin: 6px 0 16px; }
-  .catalog-heading { gap: 9px; }
-  .work-info { font-size: 13px; }
   .view-switch:not(.library-switch) { gap: 16px; }
 }
 @media (max-width: 420px) {
   .library-queue li { display: block; }
   .library-queue .library-link { display: flex; justify-content: flex-end; font-size: 13px; }
-  .featured-actions { gap: 14px; }
   .read-button { gap: 7px; font-size: 14px; padding-inline: 15px; }
-  .shelf-search input { padding-right: 4px; }
-}
-@media (max-width: 375px) {
-  .featured-copy blockquote { font-size: clamp(13px, 3.86vw, 14px); }
 }
 @media (max-width: 359px) {
-  .shelf-brand { font-size: 18px; gap: 4px; }
-  .shelf-bar { column-gap: 10px; }
-  .shelf-tab, .view-switch button { font-size: 14px; }
-  .read-button span { display: none; }
-  .shelf-search input::placeholder { font-size: 12px; }
+  .library-switch button { font-size: 14px; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .story-home :where(a, button, input, .read-button span, .story-row img, .story-row h3, .shelf-resume-arrow) {
+  .story-home :where(a, button, input, .story-row img, .story-row h3) {
     transition: transform 230ms var(--ease), background-color 170ms, color 170ms, filter 230ms;
   }
   .story-home button:active, .read-button:active { transform: scale(.965); }
@@ -133,17 +137,13 @@
 }
 @keyframes star-in { 50% { scale: 1.24; rotate: -12deg; } }
 @media (hover: hover) and (pointer: fine) {
-  .shelf-tab:hover, .view-switch button:hover, .collection-heading a:hover, .browse-back:hover,
-  .featured-actions a + a:hover, .related-works a:hover, .library-link:hover, .favorite-button:hover { color: var(--ink); }
-  .step:not(:disabled):hover { background: var(--wash); }
+  .related-works a:hover, .library-link:hover, .favorite-button:hover { color: var(--ink); }
+  .browse-back:hover { text-decoration: underline; text-underline-offset: 3px; }
   .read-button:hover, .series-read-action:hover { background: #272f5d; text-decoration: none; }
-  .featured-art:hover img { filter: saturate(1.09) brightness(1.035); }
   .shelf-resume-link:hover { background: #e7ebfa; }
   .shelf-resume-link:hover strong { text-decoration: none; }
   .story-row:hover img { filter: saturate(1.14); }
   @media (prefers-reduced-motion: no-preference) {
     .story-row:hover img { transform: scale(1.04); }
-    .read-button:hover span, .shelf-resume-link:hover .shelf-resume-arrow { transform: translateX(4px); }
-    .featured-art:hover img[data-active="true"] { scale: 1.025; }
   }
 }

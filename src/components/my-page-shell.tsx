@@ -28,7 +28,7 @@ export function MyPageShell({ stories }: { stories: StoryListItem[] }) {
   const [legacyError, setLegacyError] = useState(false);
   const { readIds, bookmarkIds, progress, lastReadAt, entries, ready, storageError, refresh, toggleBookmark, toggleFavorite } = useReadStatus();
   const tabsRef = useSelectionLine<HTMLDivElement>(tab);
-  const entryRef = useReadingEntry<HTMLDivElement>("library", "records-" + tab, 4 + tabs.findIndex(([id]) => id === tab));
+  const entryRef = useReadingEntry<HTMLDivElement>("library", "records-" + tab, 3 + tabs.findIndex(([id]) => id === tab));
 
   useEffect(() => {
     function readTab() {
@@ -92,13 +92,13 @@ export function MyPageShell({ stories }: { stories: StoryListItem[] }) {
         {!ready ? <p role="status" className="py-10">읽기 기록을 불러오는 중…</p> : <>
           {!counts[tab] && <section className="library-empty">
             <h2>{active[2]}</h2><p>{active[3]}</p>
-            <Link href="/?page=stories">작품 둘러보기</Link>
+            <Link href="/">작품 둘러보기</Link>
           </section>}
           {tab === "continue" && <ul className="library-queue">
             {queue.map((item) => <li key={item.work.id}>
               <ReadingLink item={item}/>
               <Link href={seriesPath(item.work.id)} prefetch={false} className="library-link"
-                aria-label={item.work.label + " 회차 목록"}>회차 목록 <span aria-hidden="true">›</span></Link>
+                aria-label={item.work.label + " 회차 목록"}>회차 목록</Link>
             </li>)}
           </ul>}
           {tab === "likes" && <ul>
@@ -117,7 +117,7 @@ export function MyPageShell({ stories }: { stories: StoryListItem[] }) {
               <summary>작품별 읽은 편수</summary>
               {progressRows.map(({ work, count }) =>
                 <Link key={work.id} prefetch={false} href={seriesPath(work.id)}>
-                  <strong>{work.label}</strong><span>{count}/{work.episodes.length}편 보기 ›</span>
+                  <strong>{work.label}</strong><span>{count}/{work.episodes.length}편 보기</span>
                 </Link>)}
             </details>}
             {history.map(({ date, items }) => <section className="history-day" key={date}>

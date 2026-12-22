@@ -20,9 +20,9 @@ export interface StoryListItem {
 }
 
 export interface StoryImage {
-  imageUrl: string;
+  imageUrl: string | null;
   movieUrl: string | null;
-  viewOrder: number;
+  viewOrder: number | null;
 }
 
 export interface StoryDetail extends StoryListItem {

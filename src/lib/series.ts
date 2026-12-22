@@ -8,6 +8,8 @@ interface SeriesDefinition {
   representativeId: number;
 }
 
+export const featuredIds = ["라스트-카오스", "하랑의-이야기", "라라의-이야기"];
+
 // 공개 주소로 사용 중인 ID는 표시 이름이나 원본 태그가 바뀌어도 유지한다.
 export const SERIES_CATALOG: SeriesDefinition[] = [
   { id: "테일즈-아틀리에", label: "테일즈 아틀리에", tags: ["테일즈아틀리에"], representativeId: 265 },

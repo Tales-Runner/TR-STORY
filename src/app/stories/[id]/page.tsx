@@ -6,6 +6,7 @@ import {
   listAllIds,
 } from "@/lib/api";
 import { getStoryNavigation } from "@/lib/story-selectors";
+import { isSafeImageUrl } from "@/lib/format";
 import { StoryViewer } from "@/components/story-viewer";
 import { siteUrl } from "@/lib/constants";
 import { getRelatedWorks } from "@/lib/discovery";
@@ -89,7 +90,7 @@ export default async function StoryPage({
     nextDetail?.images
       .slice(0, 1)
       .map((i) => i.imageUrl)
-      .filter(Boolean) ?? [];
+      .filter(isSafeImageUrl) ?? [];
 
   const { id: seriesId, label } = seriesForStory(detail);
   const nextWork = !nextSibling && idx >= 0

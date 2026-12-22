@@ -1,22 +1,20 @@
 .story-paper { overflow-x: clip; min-height: 100dvh; background: #fff; }
 .story-home { max-width: 1152px; margin-inline: auto; }
 .shelf-header { padding-inline: 18px; }
-.shelf-gallery-tools { margin-left: auto; display: flex; align-items: center; gap: 4px; color: var(--color-text-soft); font-size: 14px; }
-.shelf-filter { gap: 5px; padding-inline: 8px; border-radius: 5px; }
 .shelf-filter-fields {
   display: grid; align-items: center; gap: 8px; grid-template-columns: 145px minmax(0, 285px) auto;
   padding-block: 0 18px; color: var(--color-text-soft); font-size: 14px;
 }
 .shelf-select, .shelf-status button { min-height: 42px; cursor: pointer; background: var(--color-surface-alt); border-radius: 5px; }
-.shelf-select { width: 100%; appearance: none; padding-inline: 12px 26px; text-overflow: ellipsis; }
+.shelf-select { min-width: 0; width: 100%; appearance: auto; padding-inline: 10px; text-overflow: ellipsis; }
 .shelf-select[data-selected] { background: var(--color-brand-soft); color: var(--color-brand-strong); }
 .shelf-status { display: flex; gap: 6px; }
 .shelf-status button { padding-inline: 13px; white-space: nowrap; }
 .shelf-main { padding: 14px 18px 0; }
 .shelf-result { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; font-size: 14px; }
 .shelf-result p { display: flex; flex-wrap: wrap; gap: 3px 10px; overflow-wrap: anywhere; }
-.shelf-result strong, .shelf-result button { color: var(--color-brand-strong); }
-.shelf-result button { min-height: 44px; margin-left: auto; flex: none; }
+.shelf-result p span:last-child { white-space: nowrap; color: var(--subtle); }
+.shelf-result button { color: var(--color-brand-strong); min-height: 44px; margin-left: auto; flex: none; }
 .shelf-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 14px; }
 .shelf-card { display: block; border-radius: 5px; }
 .shelf-cover {
@@ -34,7 +32,7 @@
   min-height: 44px; padding-block: 6px; font-size: 14px; color: var(--color-brand-strong); cursor: pointer;
 }
 .shelf-shortcut { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; overflow-wrap: anywhere; }
-.shelf-shortcut span:nth-last-child(2) { flex: 1 1 90px; }
+.shelf-shortcut span:last-child { flex: 1 1 90px; }
 .shelf-matches summary { font-size: 13px; padding-top: 10px; }
 .shelf-resume { margin-bottom: 24px; }
 .shelf-resume {
@@ -54,14 +52,12 @@
 .shelf-resume-caption { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; font-variant-numeric: tabular-nums; }
 .shelf-resume-track { height: 2px; background: #363f7233; }
 .shelf-resume-track span { display: block; height: 100%; background: var(--color-brand-strong); }
-.shelf-resume-arrow, .series-read-arrow, .ending-arrow { margin-left: auto; flex: none; }
 .shelf-primary, .library-empty > a {
   display: inline-flex; align-items: center; justify-content: center; min-height: 44px;
   border-radius: 5px; background: var(--color-brand-soft); color: var(--color-brand-strong); font-weight: 700;
 }
 .story-paper :is(a,button,input,select):focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
-.story-paper .shelf-search input:focus-visible { outline: none; background: var(--color-brand-soft); }
-.shelf-search input:focus-visible + svg { color: var(--color-brand-strong); }
+.story-paper .shelf-search input:focus-visible { outline: none; box-shadow: inset 0 -1px var(--ink); }
 @media (forced-colors: active) {
   .story-paper .shelf-search input:focus-visible { outline: 2px solid Highlight; }
 }
@@ -83,16 +79,13 @@
 }
 .series-list-header h2 { font-size: 17px; font-weight: 700; }
 .series-list-header h2 span { margin-left: 3px; font-size: 13px; font-weight: 400; color: var(--color-text-soft); }
-.series-sort { display: flex; gap: 5px; }
-.series-sort button { min-height: 44px; padding-inline: 8px; color: var(--color-text-soft); font-size: 13px; }
-.series-sort button[aria-pressed="true"] { color: var(--color-brand-strong); font-weight: 700; }
 .series-episodes { display: grid; }
 .series-episodes > li { border-radius: 5px; padding-inline: 6px; margin-inline: -6px; }
 .series-episodes > li[data-reading-target] { background: var(--color-brand-soft); }
 .library-empty { padding: 18px 0 28px; }
 .viewer-ending { padding: 32px 18px max(108px, calc(90px + env(safe-area-inset-bottom))); text-align: center; color: #fff; }
 .ending-next { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; padding: 10px 20px; border-radius: 5px; color: var(--color-brand-strong); background: var(--color-brand-soft); font-size: 15px; font-weight: 700; }
-.ending-next.ending-preview { width: min(100%, 410px); gap: 14px; padding: 8px 12px 8px 8px; text-align: left; }
+.ending-next.ending-preview { justify-content: flex-start; width: min(100%, 410px); gap: 14px; padding: 8px 12px 8px 8px; text-align: left; }
 .ending-preview small, .ending-preview strong { display: block; }
 .ending-preview small { margin-bottom: 3px; font-size: 12px; font-weight: 400; }
 .ending-preview strong { line-height: 1.35; overflow-wrap: anywhere; }
@@ -106,7 +99,6 @@
 }
 @media (min-width: 900px) {
   .shelf-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .shelf-bar { min-height: 82px; }
 }
 @media (max-width: 739px) {
   .shelf-filter-fields { grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr); font-size: 13px; }
@@ -115,20 +107,14 @@
 }
 @media (max-width: 639px) {
   .shelf-grid > li:only-child { grid-column: 1 / -1; }
-  .shelf-tab { padding-inline: 7px; font-size: 15px; }
-  .shelf-gallery-tools, .shelf-tools { gap: 2px; }
-  .shelf-gallery-tools, .shelf-shortcut { font-size: 13px; }
-  .shelf-filter { padding-inline: 5px; }
+  .shelf-shortcut { font-size: 13px; }
   .shelf-card-meta { font-size: 12px; gap: 2px 7px; }
 }
 @media (max-width: 374px) {
-  .shelf-tab { font-size: 14px; padding-inline: 5px; }
-  .shelf-filter svg { display: none; }
-  .shelf-bar { gap: 8px; }
   .shelf-filter-fields { grid-template-columns: minmax(0, 1fr); }
 }
 @media (hover: hover) and (pointer: fine) {
-  .shelf-filter:hover, .shelf-status button:hover,
+  .shelf-status button:hover,
   .shelf-select:hover { background: var(--color-brand-soft); }
   .shelf-primary:hover, .shelf-resume-link:hover strong, .shelf-shortcut:hover,
   .series-restart:hover, .ending-next:hover { text-decoration: underline; text-underline-offset: 3px; }

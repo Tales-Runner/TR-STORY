@@ -1,0 +1,120 @@
+/* 작품 화면에서는 휠, 키보드, 터치 스크롤을 유지한다. */
+html:has(.story-home), .home-queue .shelf-resume { scrollbar-width: none; }
+html:has(.story-home)::-webkit-scrollbar, .home-queue .shelf-resume::-webkit-scrollbar { display: none; }
+
+.shelf-main:has(#story-catalog) { padding-top: 0; }
+.catalog-tools { scroll-margin-top: var(--bar-height); }
+.catalog-tools .view-switch button {
+  font-size: clamp(18px, 2vw, 22px);
+  letter-spacing: -.035em;
+  text-align: left;
+}
+.catalog-tools .view-switch [aria-pressed="true"] { color: var(--ink); }
+.shelf-gallery-tools {
+  margin-left: auto;
+  margin-right: -10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--subtle);
+}
+.story-sort {
+  min-height: 44px;
+  padding: 0 2px;
+  background: transparent;
+  color: var(--subtle);
+  font-size: 14px;
+  field-sizing: content;
+}
+.story-sort option { color: var(--color-text); }
+.shelf-filter {
+  position: relative;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+}
+.shelf-filter[aria-expanded="true"], .shelf-filter[data-applied] { color: var(--ink); }
+.shelf-filter[data-applied]::after {
+  content: "";
+  position: absolute;
+  right: 6px;
+  top: 7px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+}
+@media (hover: hover) and (pointer: fine) {
+  .catalog-tools button:hover, .story-sort:hover { color: var(--ink); }
+}
+@media (max-width: 600px) {
+  .shelf-gallery-tools { gap: 2px; }
+  .story-sort { font-size: 13px; }
+  .catalog-tools .view-switch button { font-size: 17px; }
+  .catalog-tools .view-switch:not(.library-switch) { gap: 14px; }
+}
+@media (max-width: 389px) {
+  .catalog-tools .view-switch:not(.library-switch) { gap: 12px; }
+  .catalog-tools .view-switch button { font-size: 16px; }
+}
+@media (max-width: 359px) {
+  .catalog-tools { column-gap: 4px; }
+  .catalog-tools .view-switch:not(.library-switch) { gap: 9px; }
+  .catalog-tools .view-switch button { font-size: 15px; }
+  .shelf-gallery-tools { gap: 0; }
+  .story-sort { font-size: 12px; padding-inline: 0; }
+}
+@media (max-width: 319px) {
+  .catalog-tools .view-switch span { display: none; }
+}
+.shelf-main .shelf-card-meta { color: var(--subtle); }
+.shelf-main .shelf-cover { background: #f3f3f3; }
+
+/* 최근 독서는 목록을 밀어내지 않도록 한 줄에서 이동한다. */
+.home-queue {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr) auto;
+  gap: clamp(12px, 2.5vw, 32px);
+  align-items: center;
+  margin-bottom: 18px;
+}
+.home-queue h2 { font-weight: 700; }
+@media (min-width: 800px) {
+  .home-queue .resume-verb { display: none; }
+}
+.home-queue .shelf-resume { margin-bottom: 0; gap: 22px; }
+.home-queue .shelf-resume li { flex: 0 0 min(278px, 85%); }
+.home-queue .shelf-resume-link {
+  background: transparent;
+  min-height: 56px;
+  padding: 0;
+  color: var(--color-text);
+}
+.home-queue .shelf-resume-caption { color: var(--subtle); }
+.home-queue .shelf-resume-link img { width: 76px; }
+.home-queue .shelf-resume-track { height: 3px; background: #e8e8e8; }
+.home-queue .shelf-resume li:only-child { flex-basis: min(100%, 540px); }
+.home-queue .shelf-resume li:only-child .shelf-resume-detail { display: flex; align-items: center; gap: 16px; }
+.home-queue .shelf-resume li:only-child .shelf-resume-caption { font-size: 14px; gap: 16px; }
+.home-queue .shelf-resume li:only-child .shelf-resume-track { flex: 1; }
+
+@media (hover: hover) and (pointer: fine) {
+  .home-queue .shelf-resume-link:hover { color: var(--ink); background: transparent; }
+  @media (prefers-reduced-motion: no-preference) {
+    .shelf-grid .shelf-cover img { transition: transform 300ms cubic-bezier(.15, 0, .2, 1); }
+    .shelf-grid .shelf-tile:hover img { transform: scale(1.035); }
+  }
+}
+
+@media (max-width: 799px) {
+  .catalog-tools { margin-bottom: 10px; }
+  .home-queue { grid-template-columns: minmax(0, 1fr) auto; margin-bottom: 10px; }
+  .home-queue h2 { display: none; }
+  .home-queue .shelf-resume li:only-child { flex-basis: 100%; }
+  .home-queue .shelf-resume li:only-child .shelf-resume-detail { display: grid; gap: 3px; }
+  .home-queue .shelf-resume li:only-child .shelf-resume-caption { font-size: 12px; gap: 6px; }
+  .home-queue .shelf-resume-link img { width: 62px; }
+  .home-queue .shelf-resume-link { gap: 9px; }
+  .home-queue > a { font-size: 13px; }
+}

@@ -9,6 +9,7 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { isSafeImageUrl, youtubeId } from "../src/lib/format";
 
 const API_BASE = "https://tr.rhaon.co.kr/webb";
 // 공식 페이지의 요청과 일관된 UA·Referer·Accept-Language 를 보낸다.
@@ -126,10 +127,7 @@ interface OutputStory {
 }
 
 // ── 런타임 스키마 검증 ──────────────────────────────────────────────
-// src/lib/api.ts 는 stories.json 을 `as StoryDetail[]` 로 캐스팅만 하고
-// (무검증) 런타임에 쓰므로, 업스트림 응답 형태가 바뀌면 깨진 데이터가
-// 조용히 굳어 그대로 배포까지 흘러간다. 그 드리프트를 스냅샷으로 "굳히기
-// 전에" 여기서 잡는다. 형태가 어긋나면 던져서 빌드/페치를 실패시킨다.
+// 수집과 배포 시 뷰어가 실제로 사용할 수 있는 데이터만 통과시킨다.
 class SchemaError extends Error {}
 
 function isNonEmptyString(v: unknown): v is string {
@@ -142,7 +140,7 @@ function validateItem(it: UpstreamListYear["itemList"][number] | OutputStory, id
     !isNonEmptyString(it.subject) ||
     (it.category !== 1 && it.category !== 2) ||
     !isNonEmptyString(it.openDt) || !/^\d{8}$/.test(it.openDt) ||
-    !isNonEmptyString(it.thumbnail) ||
+    !isNonEmptyString(it.thumbnail) || !isSafeImageUrl(it.thumbnail) ||
     typeof it.hashTagSubject !== "string"
   ) {
     throw new SchemaError(
@@ -211,14 +209,21 @@ function validatePanels(panels: Panel[], id: number, category?: number) {
     if (
       !(it.imageUrl === null || typeof it.imageUrl === "string") ||
       !(it.movieUrl === null || typeof it.movieUrl === "string") ||
-      (category === 1 && !hasImage) || (category === 2 && !hasMovie) ||
+      (hasImage && hasMovie) || (category === 1 && !hasImage) || (category === 2 && !hasMovie) ||
       (hasImage ? !Number.isSafeInteger(it.viewOrder) : it.viewOrder !== null)
     ) {
       throw new SchemaError(`detail(${id}) 패널 필드 형태 이상`);
     }
+    if (hasImage && !isSafeImageUrl(it.imageUrl)) {
+      throw new SchemaError(`detail(${id}) 표시할 수 없는 이미지 주소`);
+    }
+    if (hasMovie && (panels.length !== 1 || !youtubeId(it.movieUrl))) {
+      throw new SchemaError(`detail(${id}) 재생할 수 없는 영상 구성 또는 주소`);
+    }
     if (it.viewOrder !== null) orders.push(it.viewOrder);
   }
-  orders.sort((a, b) => a - b);
+  // 수집 응답은 저장 전에 정렬한다. 이미 저장된 데이터는 뷰어에 전달되는 순서 그대로 검사한다.
+  if (category === undefined) orders.sort((a, b) => a - b);
   // 62번 원본은 1, 3, 4, 5, 6으로 공개됐다. 2번이 복원되면 연속 순번도 허용한다.
   const skipSecond = id === 62 && orders[1] === 3;
   if (orders.some((order, i) => order !== i + 1 + (skipSecond && i > 0 ? 1 : 0))) {

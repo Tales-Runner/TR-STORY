@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { homeQuery, localListPath, parseHomeFilters } from "./list-navigation";
+import { browseTitle, homeQuery, localListPath, parseHomeFilters, updateHomeFilters } from "./list-navigation";
 import { formatISODate, relativeDays } from "./format";
 import { validPosition } from "./reading-position";
 
@@ -19,10 +19,28 @@ describe("reading navigation", () => {
       }
     }
   });
+  it("시리즈에서 인물을 선택하기 전에도 원래 목록 이름을 표시한다", () => {
+    expect(browseTitle("/?page=characters&view=episode")).toBe("캐릭터별 이야기");
+    expect(browseTitle("/?page=characters&character=닥터헬")).toBe("닥터헬 이야기");
+    expect(browseTitle("/?q=카오스?")).toBe("‘카오스?’ 검색 결과");
+    expect(browseTitle("/me/")).toBe("내 서재");
+    expect(browseTitle("/")).toBe("전체 스토리");
+  });
+  it("탭과 검색 조건이 바뀌면 이전 인물이 공유 주소에 남지 않고 정렬은 선택을 유지한다", () => {
+    const picked = parseHomeFilters("?page=characters&character=자브&view=episode");
+    const episodes = updateHomeFilters(picked, { page: undefined });
+    const query = updateHomeFilters(episodes, { q: "세라피스" });
+    const profile = updateHomeFilters(query, { page: "characters" });
+    expect(parseHomeFilters(homeQuery(profile))).toMatchObject({ q: "세라피스", character: undefined });
+    expect(updateHomeFilters(picked, { q: "아슈" }).character).toBeUndefined();
+    expect(updateHomeFilters(picked, { year: "2007년" }).character).toBeUndefined();
+    expect(updateHomeFilters(picked, { sort: "desc" }).character).toBe("자브");
+    expect(updateHomeFilters(picked, { q: "아슈", character: "닥터헬" }).character).toBe("닥터헬");
+  });
   it("only accepts local home and library return destinations", () => {
     expect(localListPath("/TR-STORY/?series=a", "/TR-STORY")).toBe("/?series=a");
     expect(localListPath("/TR-STORY/me/", "/TR-STORY")).toBe("/me/");
-    for (const href of ["//evil.test/", "/\\evil.test/", "https://evil.test/", "/TR-STORY/stories/1/", "/other/"]) {
+    for (const href of ["//evil.test/", "/\\evil.test/", "/\\[", "https://evil.test/", "/TR-STORY/stories/1/", "/other/"]) {
       expect(localListPath(href, "/TR-STORY")).toBeNull();
     }
   });
