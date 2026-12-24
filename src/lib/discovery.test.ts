@@ -1,16 +1,18 @@
+import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import snapshot from "../data/stories.json";
-import { additionalCast, findCharacterNames, getCharacters, getRelatedWorks, matchingWork, resolveCatalogSearch } from "./discovery";
-import { characterGuides, displayName, roster } from "./character-guides";
-import { featuredIds, getStorySeries } from "./series";
-import { filterStories, getReadingQueue, getSeriesCards, groupByYear, splitEpisodeQuery } from "./story-selectors";
-import { homeQuery, parseHomeFilters } from "./list-navigation";
+import { additionalCast, getCharacters, getRelatedWorks, matchingWork, resolveCatalogSearch } from "./discovery";
+import { characterGuides, displayName, findCharacterNames, roster, searchCharacterGuides, selectCharacterGuide } from "./character-guides";
+import { npcPortraits } from "./npc-portraits";
+import { getReadingOrder, previewScene, getStorySeries } from "./series";
+import { filterStories, getSeasonReading, getReadingQueue, getSeriesCards, groupByYear, splitEpisodeQuery } from "./story-selectors";
+import { homeQuery, parseHomeFilters, readingPath } from "./list-navigation";
 import { createReadingBackup, mergeReadingEntries, parseReadingBackup } from "./reading-backup";
 
 const stories = snapshot.map((story) => ({ ...story, hasImages: !!story.images.length }));
 const works = getStorySeries(stories);
 const search = (query: string, yearFilter = "all") => filterStories({
-  ...resolveCatalogSearch(stories, query, false), yearFilter, seriesFilter: "all", unreadOnly: false,
+  ...resolveCatalogSearch(stories, query), yearFilter, seriesFilter: "all", unreadOnly: false,
   continueOnly: false, bookmarkOnly: false, ready: true, readIds: new Set(),
   bookmarkIds: new Set(), progress: new Map(),
 });
@@ -24,13 +26,60 @@ describe("독자의 작품 탐색", () => {
     expect(cards.find((card) => card.label === "캐릭터 스토리")?.totalCount).toBe(4);
   });
 
-  it("소개 작품은 중복 없이 고정된 대표 표지와 읽을 수 있는 회차가 있다", () => {
-    expect(new Set(featuredIds).size).toBe(featuredIds.length);
-    expect(featuredIds.length).toBeGreaterThan(1);
-    for (const id of featuredIds) {
-      const work = works.find((item) => item.id === id);
-      expect(work?.representative.thumbnail).toBeTruthy();
-      expect(work?.episodes.some((episode) => episode.hasImages)).toBe(true);
+  it("시즌 1 에필로그 두 편 이후 라라 1화로 넘어가며 각 시리즈는 한 번만 등장한다", () => {
+    const { first, onward } = getReadingOrder([...works].reverse());
+    const order = [...first, ...onward];
+    expect(order).toHaveLength(works.length);
+    expect(new Set(order).size).toBe(works.length);
+    expect(first.at(-1)?.episodes.map(ep => ep.id)).toEqual([181, 180]);
+    expect(onward[0].episodes[0].id).toBe(179);
+    expect(previewScene(onward[0]).id).toBe(179);
+    expect(first.map(previewScene).map(scene => scene.id)).toEqual([238,235,222,216,207,200,191,186,181]);
+    order.forEach((work, i) => {
+      expect(previewScene(work).thumbnail).toBeTruthy();
+      const related = getRelatedWorks(works, work.id);
+      expect(related.find(item => item.next)?.adjacentEpisodeId).toBe(order[i+1]?.episodes[0].id);
+      expect(related.find(item => !item.next)?.adjacentEpisodeId).toBe(order[i-1]?.episodes.at(-1)?.id);
+    });
+  });
+
+  it("카오스 정주행은 일곱 작품만 이어주며 일반 시즌 순서를 바꾸지 않는다", () => {
+    const route = parseHomeFilters("?route=chaos");
+    expect(homeQuery(route)).toBe("?route=chaos");
+    expect(readingPath("/stories/186/?start=1", true)).toBe("/stories/186/?start=1&route=chaos");
+    const { works: saga, action } = getSeasonReading([...works].reverse(), new Set([182]), new Map(), new Map(), route.route);
+    expect(saga.map(work => work.episodes[0].id)).toEqual([237,228,217,208,200,186,242]);
+    expect(saga.flatMap(work => work.episodes)).toHaveLength(60);
+    expect(action?.story.id).toBe(242);
+    saga.forEach((work, i) => {
+      const related = getRelatedWorks(works, work.id, true);
+      expect(related.find(item => item.next)?.adjacentEpisodeId).toBe(saga[i+1]?.episodes[0].id);
+      expect(related.find(item => !item.next)?.adjacentEpisodeId).toBe(saga[i-1]?.episodes.at(-1)?.id);
+    });
+    expect(getRelatedWorks(works, "카오스-제로").find(work => work.next)?.adjacentEpisodeId).toBe(181);
+  });
+
+  it("정주행에서 마지막으로 읽은 회차와 다음 시즌의 진입점을 구분한다", () => {
+    const start = getSeasonReading(works, new Set(), new Map(), new Map());
+    expect(start.action?.story.id).toBe(238);
+    const read = new Set(start.works[1].episodes.map(ep => ep.id));
+    const next = getSeasonReading(works, read, new Map(), new Map());
+    expect(next.initial).toBe(2);
+    expect(next.action?.story.id).toBe(228);
+    const resume = getSeasonReading(works, read, new Map([[216, .48]]), new Map([[216, 1]]));
+    expect(resume.initial).toBe(3);
+    expect(resume.action?.kind).toBe("resume");
+    expect(resume.action?.story.id).toBe(216);
+    expect(getSeasonReading(works, new Set([182]), new Map(), new Map()).action?.story.id).toBe(181);
+    expect(getSeasonReading(works, new Set([181]), new Map(), new Map()).action?.story.id).toBe(180);
+    expect(getSeasonReading(works, new Set([180]), new Map(), new Map())).toMatchObject({
+      initial: 9, boundary: 9, action: {story: {id: 179}},
+    });
+    const second = getSeasonReading(works, read, new Map(), new Map(), 2);
+    expect(second.works[second.initial].episodes[0].id).toBe(179);
+    for (const season of [1,2]) {
+      const path = "?season=" + season;
+      expect(homeQuery(parseHomeFilters(path))).toBe(path);
     }
   });
 
@@ -108,8 +157,8 @@ describe("독자의 작품 탐색", () => {
     expect(latest[0].latestDt).toBe(stories.map((story) => story.openDt).sort().at(-1));
   });
 
-  it("캐릭터별 이야기에 원문을 열지 않고 읽을 수 있는 소개를 제공한다", () => {
-    const names = getCharacters(stories).map(({ name }) => name);
+  it("도감에서 바로 읽을 수 있는 인물 소개를 제공한다", () => {
+    const names = searchCharacterGuides("").map(({ name }) => name);
     expect(names).toContain("닥터헬");
     for (const name of names) {
       const entry = characterGuides[name]!;
@@ -143,7 +192,7 @@ describe("독자의 작품 탐색", () => {
       "엘림스 스마일", "카인", "연오", "블러디 베라", "시오넬", "로로아", "담연", "셀리아", "클로에",
       "시드", "티티", "자브", "세라피스",
     ];
-    const all = getCharacters([]);
+    const all = searchCharacterGuides("");
     expect(all.slice(0, expected.length).map(({ name }) => displayName(name))).toEqual(expected);
     expect(all.slice(expected.length).every(({ name }) => characterGuides[name]?.npcGroup)).toBe(true);
     expect(new Set(all.map(({ name }) => name)).size).toBe(all.length);
@@ -155,6 +204,18 @@ describe("독자의 작품 탐색", () => {
         if (typeof part !== "string") expect(characterGuides[part.character]?.officialUrl).toBeTruthy();
       }
     }
+  });
+
+  it("NPC 초상화는 실제 파일과 일치하고, 별칭으로 선택해도 같은 그림을 쓴다", () => {
+    const files = readdirSync("public/npc").filter((file) => file.endsWith(".webp"));
+    expect(Object.values(npcPortraits).map((slug) => slug + ".webp").sort()).toEqual(files.sort());
+    for (const [name, slug] of Object.entries(npcPortraits)) {
+      const guide = characterGuides[name];
+      expect(guide?.npcGroup, name).toBeTruthy();
+      const image = `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/npc/${slug}.webp`;
+      expect(guide?.portrait).toEqual({ icon: image, image });
+    }
+    expect(selectCharacterGuide(roster, "아슈")?.portrait?.icon).toMatch(/\/npc\/dr-hell\.webp$/);
   });
 
   it("본문에서 찾은 인물과 별칭은 각각 실제 회차와 하나의 프로필로 연결된다", () => {
@@ -183,6 +244,32 @@ describe("독자의 작품 탐색", () => {
     expect(getCharacters([], { requireEpisodes: true })).toEqual([]);
   });
 
+  it("도감은 게시글 데이터 없이 이름과 별칭으로 인물만 찾고 발매순을 지킨다", () => {
+    const names = (q: string) => searchCharacterGuides(q).map(({ label }) => label);
+    expect(searchCharacterGuides("   ")).toBe(roster);
+    expect(names("라라")).toEqual(["라라"]);
+    expect(names("세라피스")).toEqual(["세라피스"]);
+    expect(names("아슈")).toEqual(["닥터헬"]);
+    expect(names("디앤디")).toEqual(["DnD"]);
+    expect(names("카")).toContain("카이");
+    expect(names("러프")).toEqual(["러프"]);
+    expect(names("라스트 카오스")).toEqual([]);
+    expect(names("라라의 이야기")).toEqual([]);
+    for (const person of searchCharacterGuides("")) {
+      expect(person).not.toHaveProperty("episodes");
+    }
+  });
+
+  it("도감에서는 검색 범위 안의 인물을 바로 선택하고, 지정한 인물이 없으면 첫 인물을 보여 준다", () => {
+    expect(selectCharacterGuide(roster)?.label).toBe("초원");
+    expect(selectCharacterGuide(roster, "엘림스 스마일")?.name).toBe("엘림스");
+    expect(selectCharacterGuide(roster, "아슈")?.label).toBe("닥터헬");
+    const filtered = searchCharacterGuides("앙리");
+    expect(selectCharacterGuide(filtered, "앙리 3세")?.label).toBe("앙리 3세");
+    expect(selectCharacterGuide(filtered, "라라")?.label).toBe("앙리 1세");
+    expect(selectCharacterGuide([], "초원")).toBeUndefined();
+  });
+
   it("홈과 회차 검색도 본문에서 확인한 배역과 별칭을 반영한다", () => {
     const people = getCharacters(stories);
     for (const { name, label, aliases } of roster) {
@@ -198,14 +285,12 @@ describe("독자의 작품 탐색", () => {
   });
 
   it("회차 없는 프로필과 부분 이름 검색이 작품명이나 읽기 필터를 덮어쓰지 않는다", () => {
-    expect(resolveCatalogSearch(stories, "세라피스", false)).toMatchObject({ names: ["세라피스"], query: "세라피스" });
+    expect(resolveCatalogSearch(stories, "세라피스")).toMatchObject({ names: ["세라피스"], query: "세라피스" });
     expect(search("세라피스")).toEqual([]);
     expect(search("판도라").map(({ id }) => id)).toEqual([195]);
     expect(getCharacters(stories, { names: ["판도라"] })[0].episodes).toEqual([]);
-    expect(resolveCatalogSearch(stories, "세라피스", true).stories).toBe(stories);
-    expect(resolveCatalogSearch(stories, "카", false).query).toBe("카");
-    expect(resolveCatalogSearch(stories, "카", true).names).toContain("카이");
-    expect(resolveCatalogSearch([], "아슈", false).stories).toEqual([]);
+    expect(resolveCatalogSearch(stories, "카").query).toBe("카");
+    expect(resolveCatalogSearch([], "아슈").stories).toEqual([]);
   });
 
   it("작품이나 연도 필터를 적용하면 남은 회차에 연결된 인물만 반환한다", () => {
@@ -262,11 +347,12 @@ describe("독자의 작품 탐색", () => {
     expect(homeQuery(parseHomeFilters("?shelf=chaos&q=R"))).toBe("?q=R");
   });
 
-  it("카오스 작품을 첫 공개 순서로 잇는다", () => {
-    expect(getRelatedWorks(works, "라스트-카오스").map((entry) => entry.id)).toEqual(["카오스-제로"]);
-    expect(getRelatedWorks(works, "카오스-제로").find((work) => work.next)?.id).toBe("라스트-카오스");
-    expect(getRelatedWorks(works, "라스트-카오스").find((work) => work.next)).toBeUndefined();
-    expect(getRelatedWorks(works, "카오스-제너레이션").map((entry) => entry.id)).toEqual(["카오스-새로운-시작"]);
+  it("카오스 제로가 라스트 카오스로 건너뛰지 않고 에필로그와 아카데미로 연결된다", () => {
+    expect(getRelatedWorks(works, "카오스-제로").find(work => work.next)?.id).toBe("시즌1-에필로그");
+    expect(getRelatedWorks(works, "시즌1-에필로그").find(work => work.next)).toMatchObject({
+      caption: "시즌 2 시작", adjacentEpisodeId: 179,
+    });
+    expect(getRelatedWorks(works, "라스트-카오스").map(entry => entry.id)).toEqual(["데저트-킹덤", "DashJump"]);
   });
 
   it("예전 즐겨찾기와 작품 찜, 책갈피를 별개로 백업하고 복원한다", () => {

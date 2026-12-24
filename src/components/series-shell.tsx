@@ -6,11 +6,12 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import type { StoryListItem } from "@/lib/types";
 import { useReadStatus } from "@/lib/use-read-status";
-import { episodeTitleInSeries } from "@/lib/series";
+import { episodeTitleInSeries, SEASON_ONE, seriesForStory } from "@/lib/series";
 import { getSeriesReadingAction, type SortOrder } from "@/lib/story-selectors";
 import { seriesPath } from "@/lib/series-pages";
 import type { getRelatedWorks } from "@/lib/discovery";
-import { browseTitle, localListPath, readListReturn, rememberList } from "@/lib/list-navigation";
+import { useChaosRoute } from "@/lib/use-chaos-route";
+import { readingPath, browseTitle, localListPath, readListReturn, rememberList } from "@/lib/list-navigation";
 import { SortSelect, StoryRow } from "./home-shell-parts";
 import { LibraryNav } from "./library-nav";
 
@@ -22,10 +23,14 @@ function browseSource() {
   return { path: path || "/", title: browseTitle(path || "/") };
 }
 
-export function SeriesShell({ label, cover, stories, favoriteId, related }: {
+export function SeriesShell({ label, cover, stories, favoriteId, related, chaosRelated }: {
   label: string; cover: string; stories: StoryListItem[]; favoriteId: number;
   related: ReturnType<typeof getRelatedWorks>;
+  chaosRelated: ReturnType<typeof getRelatedWorks>;
 }) {
+  const id = stories.length ? seriesForStory(stories[0]).id : "";
+  const chaos = useChaosRoute(id);
+  const firstSeason = SEASON_ONE.includes(id);
   const { readIds, bookmarkIds, favoriteIds, progress, lastReadAt, ready, storageError, toggleBookmark, toggleFavorite } = useReadStatus();
   const source = ready ? browseSource() : null;
   const favorite = favoriteIds.has(favoriteId);
@@ -101,9 +106,9 @@ export function SeriesShell({ label, cover, stories, favoriteId, related }: {
               {favorite ? "찜함" : "찜"}
             </button>
           </div>
-          {label.includes("카오스") && <Link className="saga-link" href="/?q=카오스&sort=asc" prefetch={false}>
-            카오스 공개 순서 보기
-          </Link>}
+          <Link className="saga-link" href={chaos ? "/?route=chaos" : firstSeason ? "/?season=1" : "/?season=2"} prefetch={false}>
+            {chaos ? "카오스 정주행" : firstSeason ? "시즌 1 정주행" : "시즌 2부터 정주행"}
+          </Link>
           {readCount > 0 && <p className="series-read-count">{stories.length}편 중 {readCount}편 읽음</p>}
           {storageError && <p role="alert" className="py-2 text-sm">{storageError}</p>}
           {!ready && first && <div className="series-actions">
@@ -111,7 +116,7 @@ export function SeriesShell({ label, cover, stories, favoriteId, related }: {
           </div>}
           {ready && action && (
             <div className="series-actions">
-              <Link href={`/stories/${action.story.id}/${action.kind === "first" && !storageError ? "?start=1" : ""}`} prefetch={false}
+              <Link href={readingPath(`/stories/${action.story.id}/${action.kind === "first" && !storageError ? "?start=1" : ""}`, chaos)} prefetch={false}
                 className="shelf-primary series-read-action">
                 <span>{action.kind === "first" ? "처음부터 읽기" : action.kind === "resume" ? "이어 읽기" : "다음 회차 읽기"}</span>
                 {action.kind !== "first" && (
@@ -121,7 +126,7 @@ export function SeriesShell({ label, cover, stories, favoriteId, related }: {
                   </small>
                 )}
               </Link>
-              {action.kind !== "first" && first && !storageError && <Link href={`/stories/${first.id}/?start=1`} prefetch={false} className="series-restart">
+              {action.kind !== "first" && first && !storageError && <Link href={readingPath(`/stories/${first.id}/?start=1`, chaos)} prefetch={false} className="series-restart">
                 처음부터
               </Link>}
             </div>
@@ -137,13 +142,13 @@ export function SeriesShell({ label, cover, stories, favoriteId, related }: {
           {displayed.map((story) => <li key={story.id} data-reading-target={readingTarget === story.id || undefined}>
             <StoryRow story={story} read={readIds.has(story.id)} bookmark={bookmarkIds.has(story.id)}
               progress={progress.get(story.id) ?? 0}
-              seriesLabel={label} seriesRead={readCount} seriesTotal={stories.length} inSeries
+              seriesLabel={label} seriesRead={readCount} seriesTotal={stories.length} inSeries chaos={chaos}
               onToggleBookmark={() => { void toggleBookmark(story.id); }} />
           </li>)}
         </ol>
       </section>
-      <nav className="related-works" aria-label="공개 순으로 작품 이동">
-        {related.map((work) => <Link key={work.id} href={seriesPath(work.id)} prefetch={false}>
+      <nav className="related-works" aria-label="정주행 순서로 작품 이동">
+        {(chaos ? chaosRelated : related).map((work) => <Link key={work.id} href={readingPath(seriesPath(work.id), chaos)} prefetch={false}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={work.cover} alt="" width={115} height={65} loading="lazy" referrerPolicy="no-referrer" />
           <div><small>{work.caption}</small><strong>{work.label}</strong></div>

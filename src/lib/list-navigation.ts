@@ -1,4 +1,12 @@
+export type ReadingRoute = 1 | 2 | "chaos";
+
+export function readingPath(path: string, chaos: boolean) {
+  if (!chaos) return path;
+  return path + (path.includes("?") ? "&" : "?") + "route=chaos";
+}
+
 export interface HomeFilters {
+  route?: ReadingRoute;
   page?: "characters";
   character?: string;
   q: string;
@@ -11,14 +19,19 @@ export interface HomeFilters {
 
 export function parseHomeFilters(search: string): HomeFilters {
   const params = new URLSearchParams(search);
+  // 과거에 공유한 도감 주소에 남은 연도, 읽기 상태 등은 인물 검색 조건이 아니다.
+  if (params.get("page") === "characters") return {
+    page: "characters", character: params.get("character") || undefined, q: params.get("q") ?? "",
+    year: "all", series: "all", status: "all", sort: "asc", view: "series",
+  };
   const series = params.get("series") || "all";
   const status = params.get("status");
+  const season = params.get("season");
   // 이전 홈에서 공유한 묶음도 같은 목록의 정렬과 검색으로 연다.
   const shelf = params.size === 1 ? params.get("shelf") : null;
   return {
-    ...(params.get("page") === "characters"
-      ? { page: "characters" as const, character: params.get("character") || undefined }
-      : {}),
+    ...(params.get("route") === "chaos" ? { route: "chaos" as const }
+      : season === "1" || season === "2" ? { route: Number(season) as 1 | 2 } : {}),
     q: shelf === "chaos" ? "카오스" : params.get("q") ?? "",
     year: params.get("year") || "all",
     series,
@@ -44,6 +57,9 @@ export function homeQuery(filters: HomeFilters): string {
   if (filters.page) params.set("page", filters.page);
   if (filters.page === "characters" && filters.character) params.set("character", filters.character);
   if (filters.q) params.set("q", filters.q);
+  if (filters.page === "characters") return "?" + params.toString();
+  if (filters.route === "chaos") params.set("route", "chaos");
+  else if (filters.route) params.set("season", String(filters.route));
   if (filters.year !== "all") params.set("year", filters.year);
   if (filters.series !== "all") params.set("series", filters.series);
   if (filters.status !== "all") params.set("status", filters.status);
@@ -55,10 +71,10 @@ export function homeQuery(filters: HomeFilters): string {
 
 export function browseTitle(path: string) {
   if (path.startsWith("/me/")) return "내 서재";
-  const { q, page, character } = parseHomeFilters(new URL(path, "https://local.invalid").search);
+  const { q, page, character, route } = parseHomeFilters(new URL(path, "https://local.invalid").search);
   if (q) return `‘${q}’ 검색 결과`;
-  if (page === "characters") return character ? `${character} 이야기` : "캐릭터별 이야기";
-  return "전체 스토리";
+  if (page === "characters") return character ? `${character} 프로필` : "캐릭터 도감";
+  return route === "chaos" ? "카오스 정주행" : "전체 스토리";
 }
 
 const RETURN_KEY = "tr-story-list-return";

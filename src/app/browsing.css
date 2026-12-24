@@ -15,183 +15,33 @@
 .saga-link { display: inline-flex; align-items: center; gap: 8px; min-height: 42px; color: var(--ink); font-size: 14px; }
 .saga-link:hover { text-decoration: underline; text-underline-offset: 4px; }
 
-/* 캐릭터 탐색과 표지에서 바로 읽기 */
-.home-queue > a { font-size: 14px; color: var(--subtle); min-height: 44px; display: flex; align-items: center; }
+/* 작품명과 표지는 회차 목록을, 편수 옆의 링크는 뷰어를 연다. */
 .shelf-tile { position: relative; }
-.cover-action {
-  position: absolute;
-  inset: 0 0 auto;
-  aspect-ratio: 560/316;
-  display: flex;
-  align-items: flex-end;
-  padding-inline: 14px;
-  pointer-events: none;
-  opacity: 0;
-  border-radius: 6px;
-  background: linear-gradient(transparent 42%, rgb(13 17 42 / 80%));
-}
+.shelf-tile:has(.cover-action) .shelf-card-meta { padding-right: 76px; }
+.cover-action { position: absolute; right: 0; bottom: -10px; }
 .cover-action a {
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-height: 46px;
-  color: white;
-  font-size: 14px;
+  min-height: 40px;
+  font-size: 13px;
   font-weight: 700;
-  text-shadow: 0 1px 3px #151634;
-}
-.cover-action:focus-within { opacity: 1; }
-.cover-action:focus-within a { pointer-events: auto; }
-.story-paper .cover-action a:focus-visible { outline-color: white; outline-offset: -2px; }
-/* 작은 표지에서는 한 번 눌러 작품을 연다. 바로 읽기는 키보드로도 접근할 수 있다. */
-@media (hover: hover) and (pointer: fine) and (min-width: 600px) {
-  .shelf-tile:hover .cover-action { opacity: 1; }
-  .shelf-tile:hover .cover-action a { pointer-events: auto; }
+  color: var(--ink);
 }
 @media (hover: hover) and (pointer: fine) {
-  .shelf-tile:hover h3, .home-queue > a:hover { color: var(--ink); }
+  .shelf-card:hover h3 { color: var(--ink); }
   .cover-action a:hover { text-decoration: underline; text-underline-offset: 4px; }
+  @media (prefers-reduced-motion: no-preference) {
+    .shelf-tile .shelf-cover img { transition: transform 360ms cubic-bezier(.2,.55,.22,1); }
+    .shelf-tile:hover img { transform: scale(1.05); }
+  }
+}
+@media (max-width: 599px) {
+  .shelf-tile:has(.cover-action) .shelf-card-meta { padding-right: 59px; }
+  .cover-action a { font-size: 12px; }
 }
 
-/* 캐릭터 선택과 프로필 */
-.character-library { min-height: calc(100dvh - var(--bar-height) - 44px); }
-.character-picker {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0,1fr));
-  align-items: start;
-  gap: 16px 8px;
-}
-.character-picker a {
-  display: flex;
-  align-items: center;
-  flex-direction: column;
-  gap: 7px;
-  font-size: clamp(12px, 1.28vw, 14px);
-  font-weight: 500;
-  line-height: 1.4;
-  text-align: center;
-  word-break: keep-all;
-  letter-spacing: -.045em;
-}
-.character-picker a span {
-  width: min(100%, 80px);
-  aspect-ratio: 1;
-  background: var(--wash);
-  border-radius: 50%;
-  overflow: hidden;
-}
-.character-picker img { width: 100%; height: 100%; object-fit: cover; object-position: center top; }
-.character-browser [aria-current] { color: var(--ink); font-weight: 700; }
-.character-picker [aria-current] span { background: #ced5f1; }
-.character-picker [aria-current] img { scale: 1.09; transform-origin: center top; }
-.character-picker [aria-current], .npc-index [aria-current] {
-  text-decoration: underline 2px;
-  text-underline-offset: 4px;
-}
-.character-picker + .npc-index { margin-top: 28px; }
-.npc-index h2 { font-size: 18px; font-weight: 700; margin-bottom: 12px; }
-.npc-index > div { display: grid; grid-template-columns: 7.5em 1fr; margin-top: 8px; font-size: 14px; }
-.npc-index h3 { font-size: 13px; color: var(--subtle); padding: 7px 12px 0 0; word-break: keep-all; }
-.npc-index ul { display: flex; flex-wrap: wrap; gap: 0 16px; }
-.npc-index a { display: flex; align-items: center; min-height: 34px; font-weight: 500; }
-.npc-index a:hover, .back-to-characters:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
-.character-results {
-  min-width: 0;
-  scroll-margin-top: calc(var(--bar-height) + 10px);
-}
-.character-results:only-child { max-width: 640px; margin: auto; }
-.character-results:focus { outline: none; }
-.back-to-characters { display: none; }
-.character-intro { display: grid; align-items: center; word-break: keep-all; overflow-wrap: anywhere; }
-.character-intro img {
-  display: block;
-  height: clamp(180px, 29vh, 290px);
-  width: 100%;
-  object-fit: contain;
-  margin-bottom: 14px;
-}
-.character-name { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 10px; }
-.character-name span { color: var(--ink); font-size: 14px; font-weight: 500; }
-.character-bio p { font-size: 15px; line-height: 1.65; margin-top: 7px; text-wrap: pretty; }
-.character-facts {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0,1fr));
-  margin-top: 16px;
-  gap: 6px 14px;
-  font-size: 14px;
-  line-height: 1.55;
-}
-.character-facts div { display: grid; grid-template-columns: 3.35em minmax(0,1fr); align-items: baseline; }
-.character-facts .character-role { grid-column: 1 / -1; }
-.character-facts dt { color: var(--subtle); font-size: 13px; }
-.character-facts dd { font-weight: 500; text-wrap: balance; }
-.character-bio p a { white-space: nowrap; }
-.character-bio a {
-  text-decoration: underline 1px;
-  text-decoration-color: color-mix(in srgb, currentColor 42%, transparent);
-  text-underline-offset: .2em;
-}
-.character-name a { display: inline-block; padding: .2em; margin: -.2em; }
-@media (hover: hover) and (pointer: fine) {
-  .character-name a { text-decoration-color: transparent; }
-}
-.character-bio a:is(:hover,:focus-visible,:active) { color: var(--ink); text-decoration-color: currentColor; }
-.related-heading { display: flex; align-items: center; justify-content: space-between; margin: 22px 0 6px; }
-.related-heading h2 { font-weight: 700; font-size: 18px; }
-@media (min-width: 760px) {
-  .character-library:has(.character-browser) {
-    display: grid;
-    grid-template-columns: minmax(0, 1.14fr) minmax(0, 1fr);
-    align-items: start;
-    gap: clamp(28px, 4.5vw, 64px);
-  }
-  .character-browser + .character-results {
-    position: sticky;
-    top: calc(var(--bar-height) + 14px);
-  }
-}
-@media (min-width: 760px) and (max-height: 850px) {
-  .character-picker { row-gap: 11px; }
-  .character-picker a { gap: 5px; }
-  .character-picker a span { width: min(100%, clamp(62px, (100svh - 346px) / 6, 80px)); }
-}
-@media (max-width: 960px) {
-  .npc-index > div { grid-template-columns: 1fr; margin-top: 10px; }
-  .npc-index h3 { padding: 0 0 2px; }
-  .character-picker { gap: 14px 6px; }
-}
 @media (max-width: 799px) {
   .shelf-main { padding-top: 8px; }
-}
-@media (max-width: 759px) {
-  /* 선택한 인물의 소개를 해당 목록 바로 아래에 둔다. */
-  .character-library[data-picked]:has(.character-browser) { display: flex; flex-direction: column; }
-  .character-library[data-picked] :is(.character-browser, .npc-index) { display: contents; }
-  .character-library[data-picked] .character-results { order: 1; margin-block: 12px 20px; }
-  .character-library[data-picked] .character-picker:has([aria-current]) + .npc-index > *,
-  .character-library[data-picked] .npc-index > div:has([aria-current]) ~ div { order: 2; }
-  .character-library[data-picked] .character-picker + .npc-index h2 { margin-top: 24px; }
-  .character-picker a { font-size: 13px; gap: 5px; }
-  .character-results { margin-top: 24px; }
-  .back-to-characters { display: block; margin-left: auto; min-height: 44px; font-size: 14px; color: var(--ink); }
-  .character-intro { column-gap: 18px; }
-  .character-intro:has(img) { grid-template-columns: 30% minmax(0,1fr); }
-  .character-intro img { height: 205px; grid-row: span 2; margin: 0; }
-  .character-intro h2 { font-size: 23px; }
-  .character-bio p { font-size: 14px; margin-top: 6px; }
-  .character-facts { margin-top: 12px; }
-  .npc-index a { min-height: 38px; }
-}
-@media (max-width: 500px) {
-  .character-picker { gap: 12px 4px; }
-  .character-picker a { font-size: 12px; }
-  .character-intro { column-gap: 14px; }
-  .character-intro img { height: 156px; grid-row: auto; }
-  .character-facts { grid-column: 1 / -1; margin-top: 16px; }
-  .character-name span { font-size: 13px; }
-}
-@media (max-width: 349px) {
-  .character-picker { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 @media (max-width: 600px) {
   .catalog-tools { gap: 8px; }
@@ -201,15 +51,6 @@
 /* 동작을 줄이도록 설정한 환경에서는 선택 상태만 즉시 바뀐다. */
 @media (prefers-reduced-motion: no-preference) {
   .selection-line::after { transition: width 350ms var(--ease), transform 350ms var(--ease); }
-  .cover-action { transition: opacity 180ms; }
-  .cover-action a, .character-picker img, .character-picker span { transition: transform 320ms var(--ease), background-color 250ms; }
-  .shelf-tile:not(:focus-within) .cover-action a { transform: translateY(6px); }
-  @media (hover: hover) and (pointer: fine) {
-    .shelf-tile:hover .cover-action a { transform: translateY(0); }
-    .character-picker a:hover span { transform: translateY(-3px); }
-    .character-picker a:hover img { transform: scale(1.08); }
-    .character-picker a:hover { color: var(--ink); }
-  }
 }
 /* 뷰어의 목록 정렬은 이전 화와 다음 화의 순서를 바꾸지 않는다. */
 .episode-drawer {

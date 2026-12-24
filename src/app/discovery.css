@@ -70,7 +70,6 @@
   font-size: 15px; border-radius: 7px; padding: 10px 21px; background: var(--ink); color: white; font-weight: 700;
 }
 .browse-back, .library-link { display: inline-flex; align-items: center; gap: 7px; min-height: 44px; color: var(--subtle); font-size: 14px; font-weight: 500; }
-.character-intro h2 { font-weight: 700; font-size: clamp(20px, 2.2vw, 25px); letter-spacing: -.045em; }
 .shelf-resume-link { min-width: 0; }
 .shelf-resume-link img { width: min(27%,92px); }
 .shelf-resume-caption span + span { white-space: nowrap; }

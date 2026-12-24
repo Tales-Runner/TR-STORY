@@ -2,67 +2,91 @@
 
 import { useEffect, useEffectEvent, useRef, useState, type DragEvent, type MouseEvent, type PointerEvent } from "react";
 
-// 목록에서 돌아오면 이 탭에서 고른 추천작을 유지한다.
-let lastSelection = 0;
 type Drag = { id: number; x: number; y: number; offset: number; width: number };
-const translate = (x: number) => "translateX(" + x + "px)";
+const translate = (x: number) => `translate3d(${x * 100}%, 0, 0)`;
+const depth = -.32;
+
+function layers(track: HTMLElement, i: number) {
+  const page = track.children[i] as HTMLElement;
+  const picture = page.querySelector<HTMLElement>(".feature-picture")!;
+  return { page, picture };
+}
 const reduce = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-export function useFeaturedTrack(count: number) {
-  const art = useRef<HTMLAnchorElement>(null);
+export function useFeaturedTrack(count: number, initial: number, onMove: (next: number) => void) {
+  const art = useRef<HTMLDivElement>(null);
   const drag = useRef<Drag | null>(null);
   const swiped = useRef(false);
-  const [selection, select] = useState(() => lastSelection);
-  const [paused, setPaused] = useState(false);
+  const [selection, select] = useState<number | null>(null);
+  const [paused, setPaused] = useState(true);
   const [hovered, setHovered] = useState(false);
-  const index = selection % (count || 1);
+  const index = (selection ?? initial) % (count || 1);
   const wrap = (by: number) => (index + by + count) % count;
 
   function clear() {
-    art.current?.querySelectorAll("img").forEach(image => {
-      image.getAnimations().forEach(a => { if (a.id === "feature-turn") a.cancel(); });
-      image.style.removeProperty("transform");
-      image.style.removeProperty("opacity");
-    });
+    const track = art.current;
+    if (!track) return;
+    for (const animation of track.getAnimations({ subtree: true })) {
+      if (animation.id === "feature-turn") animation.cancel();
+    }
+    for (let i = 0; i < track.childElementCount; i++) {
+      const { page, picture } = layers(track, i);
+      page.style.removeProperty("transform");
+      page.style.removeProperty("visibility");
+      picture.style.removeProperty("transform");
+    }
   }
 
+  // 한 화면 너비를 1로 둔다. 드래그와 자동 전환 모두 같은 비율로 원화를 움직인다.
   function move(by: number, offset = 0, revert = false) {
     const track = art.current;
     if (!track || !by || count < 2) return;
     const to = wrap(by);
-    const box = track.getBoundingClientRect();
-    const width = box.width;
-    if (!width) return;
-    const side = Math.sign(by) * width;
-    // 넘기는 도중 반대로 누르면 진행 중이던 두 장의 위치에서 되돌린다.
-    if (!offset && track.children[to].getAnimations().some(a => a.id === "feature-turn")) {
-      const current = track.children[index].getBoundingClientRect().left - box.left;
-      if (current * side < 0) offset = current;
+    const side = Math.sign(by);
+    // 연속으로 누르면 화면에 걸쳐 있는 표지의 현재 위치에서 이어 간다.
+    const positions = new Map([[index, offset], [to, side + offset]]);
+    if (!offset && track.children[index].getAnimations().some(a => a.id === "feature-turn")) {
+      const box = track.getBoundingClientRect();
+      const visible = new Map<number, number>();
+      Array.from(track.children).forEach((page, i) => {
+        if (!page.getAnimations().some(a => a.id === "feature-turn")) return;
+        const x = (page.getBoundingClientRect().left - box.left) / box.width;
+        if (Math.abs(x) < 1) visible.set(i, x);
+      });
+      if (visible.size) {
+        for (const [i, x] of visible) positions.set(i, x);
+        if (!visible.has(to)) {
+          const edge = side > 0 ? Math.max(...visible.values()) : Math.min(...visible.values());
+          positions.set(to, edge + side);
+        }
+        if (!visible.has(index)) positions.delete(index);
+      }
     }
     clear();
     if (!reduce()) {
-      const distance = revert ? Math.abs(offset) : width - Math.abs(offset);
+      const shift = revert ? offset : positions.get(to)!;
       const options = {
         id: "feature-turn",
-        duration: 200 + 260 * distance / width,
-        easing: offset ? "cubic-bezier(.15,.62,.3,1)" : "cubic-bezier(.32,.14,.34,1)",
+        duration: 165 + 355 * Math.min(1, Math.abs(shift)),
+        easing: offset || positions.size > 2 ? "cubic-bezier(.16,.64,.28,1)" : "cubic-bezier(.32,.06,.23,1)",
       };
-      // 나란히 붙인 두 표지만 손을 뗀 위치에서부터 남은 거리만큼 이동한다.
-      const slide = (i: number, from: number, end: number) => {
-        track.children[i].animate([
-          { transform: translate(from), opacity: 1 }, { transform: translate(end), opacity: 1 },
+      for (const [i, from] of positions) {
+        const { page, picture } = layers(track, i);
+        const end = from - shift;
+        page.animate([
+          { transform: translate(from), visibility: "visible" },
+          { transform: translate(end), visibility: "visible" },
         ], options);
-      };
-      slide(index, offset, revert ? 0 : -side);
-      slide(to, side + offset, revert ? side : 0);
+        picture.animate([{ transform: translate(depth * from) }, { transform: translate(depth * end) }], options);
+      }
     }
     if (!revert) {
-      lastSelection = to;
       select(to);
+      onMove(to);
     }
   }
 
-  function finish(event: PointerEvent<HTMLAnchorElement>, cancelled = false) {
+  function finish(event: PointerEvent<HTMLDivElement>, cancelled = false) {
     const gesture = drag.current;
     if (!gesture || gesture.id !== event.pointerId) return;
     drag.current = null;
@@ -71,7 +95,7 @@ export function useFeaturedTrack(count: number) {
       if (swiped.current) clear();
       return;
     }
-    move(-Math.sign(offset), offset, cancelled || Math.abs(offset) < Math.min(64, width * .16));
+    move(-Math.sign(offset), offset / width, cancelled || Math.abs(offset) < Math.min(64, width * .16));
   }
 
   const advance = useEffectEvent(() => {
@@ -111,16 +135,25 @@ export function useFeaturedTrack(count: number) {
     move(by);
   }
 
-  return { index, choose, paused, setPaused, setHovered, handlers: {
+  function reset() {
+    clear();
+    select(null);
+    setPaused(true);
+    drag.current = null;
+    swiped.current = false;
+  }
+
+  return { index, choose, reset, paused, setPaused, setHovered, handlers: {
     ref: art,
-    onPointerDown(event: PointerEvent<HTMLAnchorElement>) {
+    onPointerDown(event: PointerEvent<HTMLDivElement>) {
       if (!event.isPrimary || event.button !== 0 || count < 2) return;
       swiped.current = false;
       const { currentTarget, pointerId: id, clientX: x, clientY: y } = event;
-      currentTarget.setPointerCapture(id);
+      // 링크에서 포인터를 잡아야 드래그하지 않은 탭이 해당 회차로 연결된다.
+      (event.target as Element).closest("a")?.setPointerCapture(id);
       drag.current = { id, x, y, offset: 0, width: currentTarget.clientWidth };
     },
-    onPointerMove(event: PointerEvent<HTMLAnchorElement>) {
+    onPointerMove(event: PointerEvent<HTMLDivElement>) {
       const g = drag.current;
       if (!g || g.id !== event.pointerId) return;
       const dx = event.clientX - g.x;
@@ -133,18 +166,24 @@ export function useFeaturedTrack(count: number) {
       g.offset = Math.max(-g.width, Math.min(g.width, dx));
       if (reduce()) return;
       const side = -Math.sign(g.offset);
-      event.currentTarget.querySelectorAll("img").forEach((image, i) => {
-        const visible = i === index || i === wrap(side);
-        image.style.opacity = visible ? "1" : "0";
-        image.style.transform = translate(g.offset + (i === index ? 0 : side * g.width));
-      });
+      for (let i = 0; i < count; i++) {
+        const { page, picture } = layers(event.currentTarget, i);
+        if (i !== index && i !== wrap(side)) {
+          page.style.removeProperty("visibility");
+          continue;
+        }
+        const position = g.offset / g.width + (i === index ? 0 : side);
+        page.style.visibility = "visible";
+        page.style.transform = translate(position);
+        picture.style.transform = translate(depth * position);
+      }
     },
-    onPointerUp: (event: PointerEvent<HTMLAnchorElement>) => finish(event),
-    onLostPointerCapture: (event: PointerEvent<HTMLAnchorElement>) => finish(event, true),
-    onPointerCancel: (event: PointerEvent<HTMLAnchorElement>) => finish(event, true),
-    onClick(event: MouseEvent<HTMLAnchorElement>) {
+    onPointerUp: (event: PointerEvent<HTMLDivElement>) => finish(event),
+    onLostPointerCapture: (event: PointerEvent<HTMLDivElement>) => finish(event, true),
+    onPointerCancel: (event: PointerEvent<HTMLDivElement>) => finish(event, true),
+    onClickCapture(event: MouseEvent<HTMLDivElement>) {
       if (event.detail && swiped.current) event.preventDefault();
     },
-    onDragStart: (event: DragEvent<HTMLAnchorElement>) => event.preventDefault(),
+    onDragStart: (event: DragEvent<HTMLDivElement>) => event.preventDefault(),
   } };
 }

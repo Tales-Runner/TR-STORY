@@ -11,7 +11,7 @@ import type { StoryListItem } from "@/lib/types";
 import { useReadStatus } from "@/lib/use-read-status";
 import { useReadingEntry } from "@/lib/use-reading-entry";
 import { LibraryNav, useSelectionLine } from "./library-nav";
-import { ReadingLink } from "./discovery";
+import { ReadingLink } from "./reading-link";
 import { StoryRow } from "./home-shell-parts";
 import { ReadingBackup } from "./reading-backup";
 

@@ -1,13 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import type { RefObject } from "react";
 import type { StoryDetail, StoryListItem } from "@/lib/types";
-import { formatDate, isSafeImageUrl, youtubeId } from "@/lib/format";
-import type { getRelatedWorks } from "@/lib/discovery";
-import { seriesPath } from "@/lib/series-pages";
-import { episodeTitleInSeries } from "@/lib/series";
-import { WebtoonImage } from "./webtoon-image";
+import { formatDate } from "@/lib/format";
 
 export function ViewerTopBar({
   visible,
@@ -115,138 +110,6 @@ export function ViewerTopBar({
   );
 }
 
-export function ViewerMedia({
-  story,
-  isRead,
-  onMarkRead,
-  restoreThrough = -1,
-}: {
-  story: StoryDetail;
-  isRead: boolean;
-  onMarkRead: () => void;
-  restoreThrough?: number;
-}) {
-  const vid = story.category === 2 ? youtubeId(story.images[0]?.movieUrl) : null;
-
-  if (vid) {
-    return (
-      <div className="p-4" onClick={(e) => e.stopPropagation()}>
-        <div className="aspect-video rounded-xl overflow-hidden bg-black">
-          <iframe
-            src={`https://www.youtube-nocookie.com/embed/${vid}`}
-            className="h-full w-full"
-            title={story.subject}
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-            allowFullScreen
-          />
-        </div>
-        <button
-          type="button"
-          disabled={isRead}
-          onClick={onMarkRead}
-          className="mt-3 min-h-11 rounded-lg border border-white/30 px-4 text-sm text-white disabled:border-transparent disabled:text-white/60"
-        >
-          {isRead ? "시청 완료됨" : "시청 완료로 표시"}
-        </button>
-      </div>
-    );
-  }
-
-  return (
-    <div className="w-full">
-      {story.images
-        .map((img) => img.imageUrl)
-        .filter(isSafeImageUrl)
-        .map((src, i) => (
-          <WebtoonImage
-            key={`${story.id}-${i}`}
-            src={src}
-            alt={`${story.subject} - ${i + 1}`}
-            panel={i}
-            priority={i < 2 || i <= restoreThrough}
-          />
-        ))}
-    </div>
-  );
-}
-
-export function ViewerEndCta({
-  storyId,
-  next,
-  isRead,
-  pendingPanel,
-  seriesHref,
-  nextWork,
-  seriesName,
-}: {
-  storyId: number;
-  next: StoryListItem | null;
-  isRead: boolean;
-  pendingPanel: number | "loading" | null;
-  seriesHref: string;
-  nextWork?: ReturnType<typeof getRelatedWorks>[number];
-  seriesName: string;
-}) {
-  return (
-    <div
-      className="viewer-ending"
-      onClick={(e) => e.stopPropagation()}
-    >
-      {pendingPanel === "loading" && (
-        <p role="status" className="mb-3 text-sm text-white/80">남은 이미지를 불러오는 중이에요</p>
-      )}
-      {typeof pendingPanel === "number" && (
-        <button type="button" className="mb-3 min-h-11 text-sm text-white underline underline-offset-4"
-          onClick={(event) => {
-            const panel = event.currentTarget.closest('[role="dialog"]')?.querySelector(`[data-panel="${pendingPanel}"]`);
-            panel?.scrollIntoView({ block: "center" });
-            panel?.querySelector("button")?.focus({ preventScroll: true });
-          }}>
-          불러오지 못한 {pendingPanel + 1}번째 이미지로 이동
-        </button>
-      )}
-      {next ? (
-        <Link href={`/stories/${next.id}/`} prefetch={false} className="ending-next ending-preview">
-          {next.thumbnail && (
-            /* eslint-disable-next-line @next/next/no-img-element */
-            <img src={next.thumbnail} width={108} height={61} alt="" loading="lazy" referrerPolicy="no-referrer" />
-          )}
-          <span>
-            <small>다음 회차</small>
-            <strong>{episodeTitleInSeries(next.subject, seriesName)}</strong>
-          </span>
-        </Link>
-      ) : nextWork ? (
-        <Link href={seriesPath(nextWork.id)} prefetch={false} className="ending-next ending-preview">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={nextWork.cover} width={108} height={61} alt="" loading="lazy" referrerPolicy="no-referrer" />
-          <span>
-            <small>{nextWork.caption}</small>
-            <strong>{nextWork.label}</strong>
-          </span>
-        </Link>
-      ) : (
-        <p className="text-sm text-white/70">마지막 회차입니다</p>
-      )}
-      <div className="flex items-center justify-center gap-3 pt-2">
-        <Link href={seriesHref} prefetch={false} className={next || nextWork ? "ending-link" : "ending-next px-4"}>
-          {seriesName} 회차 목록
-        </Link>
-        <a
-          href={`https://tr.game.onstove.com/archive/trstory/${storyId}`}
-          target="_blank"
-          rel="noreferrer noopener"
-          className="ending-link"
-          title="STOVE 공식 페이지의 이 회차에서 댓글 보기"
-        >
-          공식 댓글
-        </a>
-        {isRead && <span className="text-xs text-white/40">읽음</span>}
-      </div>
-    </div>
-  );
-}
-
 export function ViewerBottomBar({
   visible,
   barClass,
@@ -301,26 +164,24 @@ export function ViewerBottomBar({
         <button
           onClick={onPrev}
           disabled={!hasPrev}
-          aria-label="이전 화"
           className={`rounded-lg px-3 py-1.5 text-[13px] min-h-[40px] transition-colors ${
             hasPrev
               ? "text-white/80 hover:bg-white/10"
               : "text-white/15 cursor-not-allowed"
           }`}
         >
-          이전 화
+          {hasPrev && index === 0 ? "이전 작품 마지막 화" : "이전 화"}
         </button>
         <button
           onClick={onNext}
           disabled={!hasNext}
-          aria-label="다음 화"
           className={`rounded-lg px-3 py-1.5 text-[13px] min-h-[40px] transition-colors ${
             hasNext
               ? "text-white/80 hover:bg-white/10"
               : "text-white/15 cursor-not-allowed"
           }`}
         >
-          다음 화
+          {hasNext && index === siblings.length - 1 ? "다음 작품 첫 화" : "다음 화"}
         </button>
       </div>
     </div>

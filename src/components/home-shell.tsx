@@ -23,12 +23,12 @@ import {
   groupVisibleStories,
   type SeriesCardData,
 } from "@/lib/story-selectors";
-import { ContinueReading, Spotlight } from "./discovery";
-import { CharacterIntro, CharacterShelf } from "./character-shelf";
-import { findCharacterNames, getCharacters, matchingWork, resolveCatalogSearch } from "@/lib/discovery";
-import { displayName } from "@/lib/character-guides";
+import { Spotlight } from "./discovery";
+import { CharacterShelf } from "./character-shelf";
+import { matchingWork, resolveCatalogSearch } from "@/lib/discovery";
+import { displayName, findCharacterNames, searchCharacterGuides, selectCharacterGuide } from "@/lib/character-guides";
 import { seriesPath } from "@/lib/series-pages";
-import { LibraryNav } from "./library-nav";
+import { LibraryNav, useSelectionLine } from "./library-nav";
 import { useHomeFilters } from "@/lib/use-home-filters";
 import { homeQuery, parseHomeFilters, readListReturn, rememberList } from "@/lib/list-navigation";
 import {
@@ -60,9 +60,10 @@ export function HomeShell({ stories }: { stories: StoryListItem[] }) {
     .filter((label) => /^\d{4}/.test(label)), [stories]);
 
   const byCharacter = current === "characters";
+  const catalogQuery = byCharacter ? "" : q;
   const { names: named, query: storyQuery, stories: candidates } = useMemo(() => resolveCatalogSearch(
-    filters.status === "continue" ? queue.map((item) => item.story) : stories, q, byCharacter
-  ), [byCharacter, q, filters.status, queue, stories]);
+    filters.status === "continue" ? queue.map((item) => item.story) : stories, catalogQuery
+  ), [catalogQuery, filters.status, queue, stories]);
   const filtered = useMemo(() => filterStories({
     stories: candidates,
     yearFilter, seriesFilter, query: storyQuery, unreadOnly: filters.status === "unread", continueOnly: false,
@@ -70,47 +71,27 @@ export function HomeShell({ stories }: { stories: StoryListItem[] }) {
   }), [candidates, filters.status, yearFilter, seriesFilter, storyQuery, ready, readIds, bookmarkIds, progress]);
   const seriesCards = useMemo<SeriesCardData[]>(
     () => getSeriesCards({ series, filtered, readIds, sort }), [series, filtered, readIds, sort]);
-  const requested = splitEpisodeQuery(q);
+  const requested = splitEpisodeQuery(catalogQuery);
   const activeConditions = [yearFilter !== "all" && yearFilter, seriesFilter !== "all" && seriesFilter,
     STATUS_LABELS[filters.status]].filter(Boolean);
   const browsing = !q && !activeConditions.length;
   const profileOnly = !byCharacter && named.length === 1 && !!storyQuery && !activeConditions.length;
   const alternative = requested && !filtered.length && !activeConditions.length && matchingWork(series, requested.title);
 
-  const requireEpisodes = activeConditions.length > 0 || !!storyQuery.trim();
-  const choices = useMemo(() => byCharacter ? getCharacters(filtered, { names: named, requireEpisodes }) : [],
-    [byCharacter, filtered, named, requireEpisodes]);
-  const selected = filters.character && findCharacterNames(filters.character)[0];
-  const character = choices.find(({ name }) => name === selected) ?? choices[0];
-  const details = useRef<HTMLElement>(null);
+  const choices = useMemo(() => byCharacter ? searchCharacterGuides(q) : [], [byCharacter, q]);
+  const character = byCharacter ? selectCharacterGuide(choices, filters.character) : undefined;
   const display = byCharacter ? "characters" : view;
-  const catalog = useRef<HTMLDivElement>(null);
-
-  function showCharacters() {
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    catalog.current?.scrollIntoView({ block: "start", behavior: reduced ? "instant" : "smooth" });
-  }
-
-  function selectCharacter(name: string) {
-    update({ character: name }, true);
-    requestAnimationFrame(() => {
-      const target = details.current;
-      if (!target) return;
-      const top = target.getBoundingClientRect().top;
-      const mobile = window.matchMedia("(max-width: 759px)").matches;
-      if (mobile || top < 0 || top > window.innerHeight / 2) {
-        target.focus({ preventScroll: true });
-        target.scrollIntoView({ block: "start" });
-      }
-    });
-  }
+  const tabs = useSelectionLine<HTMLDivElement>(display);
 
   function changeView(next: "series" | "episode" | "characters") {
     if (next === display) return;
     if (next === "characters") {
-      update({ page: "characters" }, true);
-      showCharacters();
-    } else update({ page: undefined, view: next }, true);
+      setShowFilters(false);
+      update({ page: "characters", q: findCharacterNames(q).length ? q : "" }, true);
+    } else {
+      update({ page: undefined, view: next, q: byCharacter ? "" : q }, true);
+    }
+    window.scrollTo(0, 0);
   }
 
   function go(href: string) {
@@ -119,10 +100,9 @@ export function HomeShell({ stories }: { stories: StoryListItem[] }) {
     setShowFilters(false);
     window.scrollTo(0, 0);
   }
-  function search(value: string) {
-    update({ q: value });
-    if (byCharacter && !value) requestAnimationFrame(showCharacters);
-    else window.scrollTo(0, 0);
+  function applyFilters(patch: Parameters<typeof update>[0]) {
+    update(patch);
+    window.scrollTo(0, 0);
   }
   // ── Infinite scroll (회차 뷰 전용) ──────────────────────────────────
   // 필터 결과 중 PAGE_SIZE 씩 증가시키며 노출. 필터/검색이 바뀌면 visibleCount 를
@@ -131,7 +111,7 @@ export function HomeShell({ stories }: { stories: StoryListItem[] }) {
   // 이전 필터 카드들이 잠깐 깜빡임).
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   const [prevFilterKey, setPrevFilterKey] = useState("");
-  const filterKey = homeQuery(filters);
+  const filterKey = byCharacter ? "characters" : homeQuery(filters);
   if (prevFilterKey !== filterKey) {
     setPrevFilterKey(filterKey);
     setVisibleCount(PAGE_SIZE);
@@ -174,11 +154,6 @@ export function HomeShell({ stories }: { stories: StoryListItem[] }) {
     if (!filtersLoaded || !ready || restoredList.current) return;
     const saved = readListReturn(true);
     if (!saved || saved.href !== window.location.pathname + window.location.search) {
-      if (byCharacter) {
-        const target = filters.character && window.matchMedia("(max-width: 759px)").matches
-          ? details.current : catalog.current;
-        target?.scrollIntoView({ block: "start", behavior: "instant" });
-      }
       restoredList.current = true;
       return;
     }
@@ -188,7 +163,7 @@ export function HomeShell({ stories }: { stories: StoryListItem[] }) {
       restoredList.current = true;
     });
     return () => cancelAnimationFrame(frame);
-  }, [filtersLoaded, ready, visibleCount, filtered.length, view, byCharacter, filters.character]);
+  }, [filtersLoaded, ready, visibleCount, filtered.length, view, byCharacter]);
 
   const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
   function row(story: StoryListItem) {
@@ -202,25 +177,27 @@ export function HomeShell({ stories }: { stories: StoryListItem[] }) {
   return <div className="story-home pb-12"
     onClickCapture={(event) => {
       const href = (event.target as Element).closest("a")?.getAttribute("href");
-      if (href?.startsWith(basePath + "/stories/") || href?.startsWith(basePath + "/series/")) rememberList(visibleCount);
+      if (href?.startsWith(basePath + "/stories/") || href?.startsWith(basePath + "/series/")) {
+        rememberList(visibleCount);
+      }
     }}>
-    <LibraryNav current="stories" onSelect={go} query={q} onSearch={search} />
+    <LibraryNav current="stories" onSelect={go} query={q} onSearch={(q) => applyFilters({ q })}
+      searchLabel={byCharacter ? "캐릭터 이름, 별칭 검색" : undefined}>
+      <div ref={tabs} className="view-switch home-views selection-line" role="group" aria-label="목록 보기">
+        <button type="button" aria-pressed={display === "series"} onClick={() => changeView("series")}>시리즈</button>
+        <button type="button" aria-pressed={display === "episode"} onClick={() => changeView("episode")}>회차</button>
+        <button type="button" aria-pressed={byCharacter} onClick={() => changeView("characters")}>캐릭터<span> 도감</span></button>
+      </div>
+    </LibraryNav>
     <main ref={entryRef} className="shelf-main">
-      {storageError && <p role="alert" className="my-3 text-sm">{storageError}</p>}
-      <h1 className="sr-only">{q ? "검색 결과" : "테런 스토리"}</h1>
-      {!q && <>
-        <Spotlight series={series} queue={queue} />
-        <ContinueReading queue={queue} />
-      </>}
-      <div ref={catalog} id="story-catalog" className="catalog-tools">
-        <div className="view-switch" role="group" aria-label="목록 보기">
-          <button type="button" aria-pressed={display === "series"} onClick={() => changeView("series")}>시리즈</button>
-          <button type="button" aria-pressed={display === "episode"} onClick={() => changeView("episode")}>회차</button>
-          <button type="button" aria-pressed={byCharacter} onClick={() => changeView("characters")}
-            aria-label="캐릭터별 이야기">캐릭터<span>별 이야기</span></button>
-        </div>
+      {!byCharacter && storageError && <p role="alert" className="my-3 text-sm">{storageError}</p>}
+      <h1 className="sr-only">{byCharacter ? "캐릭터 도감" : q ? "검색 결과" : "테런 스토리"}</h1>
+      {browsing && display === "series" &&
+        <Spotlight route={filters.route} onSelect={route => update({ route })} series={series} queue={queue} readIds={readIds} progress={progress} lastReadAt={lastReadAt} />}
+      {!byCharacter && <div id="story-catalog" className="catalog-tools">
+        <h2>{q ? "검색 결과" : (browsing ? "전체 " : "") + (view === "series" ? "시리즈" : "회차")}</h2>
         <div className="shelf-gallery-tools">
-          {!byCharacter && <SortSelect series={display === "series"} sort={sort} onChange={(sort) => update({ sort })} />}
+          <SortSelect series={display === "series"} sort={sort} onChange={(sort) => update({ sort })} />
           <button type="button" className="shelf-filter" aria-expanded={showFilters} aria-controls="home-filters"
             title="필터" aria-label="필터" data-applied={!!activeConditions.length || undefined}
             onClick={() => setShowFilters(!showFilters)}>
@@ -229,14 +206,14 @@ export function HomeShell({ stories }: { stories: StoryListItem[] }) {
             </svg>
           </button>
         </div>
-      </div>
-      <span className="sr-only" role="status">{byCharacter ? "캐릭터 " + choices.length + "명" :
+      </div>}
+      <span className="sr-only" role="status">{byCharacter ? (character ? character.label + " 프로필" : "캐릭터 " + choices.length + "명") :
         "시리즈 " + seriesCards.length + "개, 회차 " + filtered.length + "편"}</span>
-      <div id="home-filters" hidden={!showFilters}>
+      {!byCharacter && <div id="home-filters" hidden={!showFilters}>
         <div className="shelf-filter-fields">
           <FilterSelect
             value={yearFilter}
-            onChange={(year) => update({ year })}
+            onChange={(year) => applyFilters({ year })}
             ariaLabel="연도"
             options={[
               { value: "all", label: "전체 연도" },
@@ -245,7 +222,7 @@ export function HomeShell({ stories }: { stories: StoryListItem[] }) {
           />
           <FilterSelect
             value={seriesFilter}
-            onChange={(series) => update({ series })}
+            onChange={(series) => applyFilters({ series })}
             ariaLabel="시리즈"
             options={[
               { value: "all", label: "전체 시리즈" },
@@ -255,50 +232,34 @@ export function HomeShell({ stories }: { stories: StoryListItem[] }) {
           <div className="shelf-status">
             {(["continue", "unread", "bookmark"] as const).map((value) => (
               <button type="button" key={value} aria-pressed={filters.status === value}
-                onClick={() => update({ status: filters.status === value ? "all" : value })}>
+                onClick={() => applyFilters({ status: filters.status === value ? "all" : value })}>
                 {STATUS_LABELS[value]}
               </button>
             ))}
           </div>
         </div>
-      </div>
-      {!browsing && ((byCharacter ? choices : filtered).length > 0 || activeConditions.length > 0) && <div className="shelf-result">
+      </div>}
+      {!byCharacter && !browsing && (filtered.length > 0 || activeConditions.length > 0) && <div className="shelf-result">
         <p>
           {activeConditions.length > 0 && <span>{activeConditions.join(", ")}</span>}
-          <span aria-hidden="true">{byCharacter ? "캐릭터 " + choices.length + "명" : view === "series" ? `시리즈 ${seriesCards.length}개` : `회차 ${filtered.length}편`}</span>
+          <span aria-hidden="true">{view === "series" ? `시리즈 ${seriesCards.length}개` : `회차 ${filtered.length}편`}</span>
         </p>
         {profileOnly && <button type="button" onClick={() => changeView("characters")}>
-          {displayName(named[0])} 소개 보기
+          {displayName(named[0])} 프로필 보기
         </button>}
         {activeConditions.length > 0 && <button type="button"
-          onClick={() => update({ year: "all", series: "all", status: "all" })}>필터 초기화</button>}
+          onClick={() => applyFilters({ year: "all", series: "all", status: "all" })}>필터 초기화</button>}
       </div>}
-      {byCharacter && character ? <div className="character-library" data-picked={selected === character.name || undefined}>
-        {choices.length > 1 && <CharacterShelf choices={choices} selected={character.name} filters={filters}
-          onSelect={selectCharacter} />}
-        <section ref={details} className="character-results" aria-label="선택한 캐릭터" tabIndex={-1}>
-          {choices.length > 1 && <button type="button" className="back-to-characters" onClick={() => {
-            const active = document.querySelector<HTMLElement>(".character-browser [aria-current]");
-            active?.focus({ preventScroll: true });
-            active?.scrollIntoView({ block: "center" });
-          }}>캐릭터 목록</button>}
-          <CharacterIntro character={character} />
-          {character.episodes.length > 0 && <div className="character-stories">
-            <div className="related-heading">
-              <h2>관련 회차 {character.episodes.length}편</h2>
-              {character.episodes.length > 1 && <SortSelect sort={sort} onChange={(sort) => update({ sort })} />}
-            </div>
-            <ol>{(sort === "asc" ? character.episodes : [...character.episodes].reverse()).map(row)}</ol>
-          </div>}
-        </section>
-      </div> : byCharacter && filtered.length ? <section className="library-empty">
-        <h2>조건에 맞는 캐릭터가 없어요</h2>
-        <button type="button" className="read-button" onClick={() => changeView("episode")}>회차에서 보기</button>
+      {byCharacter && character ? (
+        <CharacterShelf choices={choices} selected={character} onSelect={(name) => update({ character: name })} />
+      ) : byCharacter ? <section className="library-empty character-empty">
+        <h2>일치하는 인물이 없어요</h2>
+        <button type="button" className="read-button" onClick={() => applyFilters({ q: "" })}>도감 전체 보기</button>
       </section> : !filtered.length ? <section className="library-empty">
         {profileOnly ? <>
-          <h2>아직 연결된 회차가 없어요</h2>
+          <h2>‘{q}’ 검색 결과가 없어요</h2>
           <button type="button" className="read-button" onClick={() => changeView("characters")}>
-            {displayName(named[0])} 소개 보기
+            {displayName(named[0])} 프로필 보기
           </button>
         </> : alternative ? <>
           <h2>{alternative.label} {requested?.number}화를 찾지 못했어요</h2>
@@ -329,8 +290,10 @@ export function HomeShell({ stories }: { stories: StoryListItem[] }) {
       )}
 
       <footer className="archive-footer">
-        <p>수록 기준 <time>{formatISODate(dataMeta.updatedAt)}</time></p>
-        <a href="https://tr.game.onstove.com/archive/trstory" target="_blank" rel="noreferrer">공식 라이브러리에서 최신 회차 확인</a>
+        {!byCharacter && <>
+          <p>수록 기준 <time>{formatISODate(dataMeta.updatedAt)}</time></p>
+          <a href="https://tr.game.onstove.com/archive/trstory" target="_blank" rel="noreferrer">공식 라이브러리에서 최신 회차 확인</a>
+        </>}
         <Link href="/privacy">개인정보 처리 안내</Link>
         <p className="archive-credit">비공식 아카이브. 작품의 저작권은 RHAON Entertainment와 Blomics에 있습니다.</p>
       </footer>

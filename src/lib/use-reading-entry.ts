@@ -7,7 +7,7 @@ type Screen = "library" | "series" | "reader";
 const base = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 const reduceMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-let origin: { href: string; src: string; scroll: number; featured: boolean } | undefined;
+let origin: { href: string; src: string; scroll: number } | undefined;
 let pending: { finish: (page: HTMLElement, screen: Screen) => void; cancel: () => void } | undefined;
 
 function coverBox(image: HTMLImageElement) {
@@ -44,7 +44,7 @@ export function startCover(image: HTMLImageElement | null, href: string, navigat
   if (!closing) {
     origin = {
       href: location.pathname + location.search, src: image.src,
-      scroll: window.scrollY, featured: !!image.closest('.featured-art'),
+      scroll: window.scrollY,
     };
   }
   const saved = origin;
@@ -75,8 +75,7 @@ export function startCover(image: HTMLImageElement | null, href: string, navigat
       if (target || screen !== (closing ? "library" : "series")) return;
       if (location.pathname + location.search !== destination) return cancel();
       window.scrollTo({ top: closing ? saved.scroll : 0, behavior: "instant" });
-      const selector = !closing ? ".series-art" : saved.featured
-        ? '.featured-art img[data-active="true"]' : ".shelf-card .shelf-cover img";
+      const selector = !closing ? ".series-art" : ".shelf-card .shelf-cover img";
       const match = Array.from(page.querySelectorAll<HTMLImageElement>(selector)).find(item => item.src === saved.src);
       const next = match && coverBox(match);
       if (!next) return cancel();

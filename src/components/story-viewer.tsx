@@ -4,7 +4,8 @@ import { useReadingEntry } from "@/lib/use-reading-entry";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { localListPath, readListReturn } from "@/lib/list-navigation";
+import { useChaosRoute } from "@/lib/use-chaos-route";
+import { readingPath, localListPath, readListReturn } from "@/lib/list-navigation";
 import { seriesForStory } from "@/lib/series";
 import type { getRelatedWorks } from "@/lib/discovery";
 import { seriesPath } from "@/lib/series-pages";
@@ -13,6 +14,8 @@ import { useBodyScrollLock } from "@/lib/use-body-scroll-lock";
 import { useDocumentKeydown } from "@/lib/use-document-keydown";
 import { useFocusTrap } from "@/lib/use-focus-trap";
 import { useSwipeNav } from "@/lib/use-swipe-nav";
+import { ViewerMedia } from "./viewer-media";
+import { ViewerEnding } from "./viewer-ending";
 import { EpisodeDrawer } from "./episode-drawer";
 import { KeyboardHelp } from "./keyboard-help";
 import { useScrollRestore } from "./use-scroll-restore";
@@ -23,9 +26,7 @@ import {
   ResumeBanner,
   TapHint,
   ViewerBottomBar,
-  ViewerEndCta,
   ViewerHelpButton,
-  ViewerMedia,
   ViewerToast,
   ViewerTopBar,
 } from "./story-viewer-parts";
@@ -35,21 +36,30 @@ export function StoryViewer({
   siblings,
   yearLabel,
   nextPreloadImages,
-  nextWork,
+  previousWorkEnd,
+  nextWork: seasonNext,
+  chaosRelated,
 }: {
   story: StoryDetail;
   siblings: StoryListItem[];
   yearLabel: string;
   nextPreloadImages?: string[];
+  previousWorkEnd?: number;
+  chaosRelated: ReturnType<typeof getRelatedWorks>;
   nextWork?: ReturnType<typeof getRelatedWorks>[number];
 }) {
   const router = useRouter();
   const idx = siblings.findIndex((s) => s.id === story.id);
   const entryRef = useReadingEntry<HTMLDivElement>("reader", String(story.id), idx);
-  const prev = idx > 0 ? siblings[idx - 1] : null;
+  const { id: seriesId, label } = seriesForStory(story);
+  const chaos = useChaosRoute(seriesId);
+  const previous = chaos ? chaosRelated.find(work => !work.next)?.adjacentEpisodeId : previousWorkEnd;
+  const prevId = idx > 0 ? siblings[idx - 1].id : previous;
   const next = idx >= 0 && idx < siblings.length - 1 ? siblings[idx + 1] : null;
-  const hasPrev = !!prev;
-  const hasNext = !!next;
+  const nextWork = chaos ? (!next ? chaosRelated.find(work => work.next) : undefined) : seasonNext;
+  const nextId = next?.id ?? nextWork?.adjacentEpisodeId;
+  const hasPrev = prevId !== undefined;
+  const hasNext = nextId !== undefined;
 
   const [barVisible, setBarVisible] = useState(true);
   const [showDrawer, setShowDrawer] = useState(false);
@@ -151,21 +161,21 @@ export function StoryViewer({
     });
 
   const goPrev = useCallback(() => {
-    if (prev) router.push(`/stories/${prev.id}`);
-  }, [prev, router]);
+    if (prevId !== undefined) router.push(readingPath(`/stories/${prevId}/`, chaos));
+  }, [prevId, router, chaos]);
   const goNext = useCallback(() => {
-    if (next) router.push(`/stories/${next.id}`);
-  }, [next, router]);
+    if (nextId !== undefined) router.push(readingPath(`/stories/${nextId}/`, chaos));
+  }, [nextId, router, chaos]);
   const goClose = useCallback(() => {
     const saved = readListReturn();
     const path = saved ? localListPath(saved.href, process.env.NEXT_PUBLIC_BASE_PATH ?? "") : null;
-    router.push(path ?? seriesPath(seriesForStory(story).id));
-  }, [router, story]);
+    router.push(path ?? readingPath(seriesPath(seriesId), chaos));
+  }, [router, seriesId, chaos]);
   const goJump = useCallback(
     (id: number) => {
-      router.push(`/stories/${id}`);
+      router.push(readingPath(`/stories/${id}/`, chaos));
     },
-    [router]
+    [router, chaos]
   );
 
   useDocumentKeydown(
@@ -204,7 +214,7 @@ export function StoryViewer({
   const nearEnd = scrollProgress >= 0.75;
   // Avoid competing with the current episode or using constrained mobile data.
   useEffect(() => {
-    if (!nearEnd || !nextPreloadImages?.length) return;
+    if (!nearEnd || !nextPreloadImages?.length || (chaos && !next)) return;
     const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
     if (connection?.saveData || ["slow-2g", "2g"].includes(connection?.effectiveType ?? "")) return;
     for (const url of nextPreloadImages) {
@@ -215,7 +225,7 @@ export function StoryViewer({
       preload.referrerPolicy = "no-referrer";
       preload.src = url;
     }
-  }, [nearEnd, nextPreloadImages]);
+  }, [nearEnd, nextPreloadImages, chaos, next]);
 
   const handleScroll = useCallback(() => {
     restoreHandleScroll();
@@ -246,7 +256,7 @@ export function StoryViewer({
     : "opacity-0 pointer-events-none -translate-y-1";
 
   const titleId = `story-viewer-title-${story.id}`;
-  const { id: seriesId, label } = seriesForStory(story);
+
 
   return (
     <div
@@ -294,13 +304,14 @@ export function StoryViewer({
           />
           <div ref={entryRef}>
             <ViewerMedia isRead={isRead} onMarkRead={handleMarkRead} story={story} restoreThrough={restoreThrough} />
-            <ViewerEndCta
+            <ViewerEnding
               storyId={story.id}
               next={next}
               nextWork={nextWork}
               isRead={isRead}
               pendingPanel={pendingPanel}
-              seriesHref={seriesPath(seriesId)}
+              chaos={chaos}
+              seriesHref={readingPath(seriesPath(seriesId), chaos)}
               seriesName={label}
             />
           </div>

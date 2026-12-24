@@ -76,15 +76,22 @@ export default async function StoryPage({
   ]);
   if (!detail) notFound();
 
-  // 이전 화와 다음 화는 같은 작품 안에서만 이동한다.
+  // 회차 목록은 작품별로 유지하고 정주행 경계에서만 이웃 작품을 연결한다.
   const { siblings, yearLabel } = getStoryNavigation(detail, list);
 
   // Next 회차의 첫 1~2 패널을 prefetch 후보로 전달 (이어 읽기 체감 속도용).
   const idx = siblings.findIndex((s) => s.id === n);
   const nextSibling =
     idx >= 0 && idx < siblings.length - 1 ? siblings[idx + 1] : null;
-  const nextDetail = nextSibling
-    ? await fetchStoryDetail(nextSibling.id).catch(() => null)
+  const { id: seriesId, label } = seriesForStory(detail);
+  const works = idx >= 0 && (!nextSibling || idx === 0) ? getStorySeries(list) : [];
+  const related = getRelatedWorks(works, seriesId);
+  const chaosRelated = getRelatedWorks(works, seriesId, true);
+  const nextWork = nextSibling ? undefined : related.find((work) => work.next);
+  const previousWorkEnd = idx === 0 ? related.find((work) => !work.next)?.adjacentEpisodeId : undefined;
+  const nextId = nextSibling?.id ?? nextWork?.adjacentEpisodeId;
+  const nextDetail = nextId
+    ? await fetchStoryDetail(nextId).catch(() => null)
     : null;
   const nextPreloadImages =
     nextDetail?.images
@@ -92,10 +99,6 @@ export default async function StoryPage({
       .map((i) => i.imageUrl)
       .filter(isSafeImageUrl) ?? [];
 
-  const { id: seriesId, label } = seriesForStory(detail);
-  const nextWork = !nextSibling && idx >= 0
-    ? getRelatedWorks(getStorySeries(list), seriesId).find((work) => work.next)
-    : undefined;
   return (<>
     <JsonLd data={{ "@context": "https://schema.org", "@type": "BreadcrumbList",
       itemListElement: [
@@ -109,6 +112,8 @@ export default async function StoryPage({
       siblings={siblings}
       yearLabel={yearLabel}
       nextPreloadImages={nextPreloadImages}
+      previousWorkEnd={previousWorkEnd}
+      chaosRelated={chaosRelated}
       nextWork={nextWork}
     />
   </>

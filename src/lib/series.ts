@@ -8,7 +8,49 @@ interface SeriesDefinition {
   representativeId: number;
 }
 
-export const featuredIds = ["라스트-카오스", "하랑의-이야기", "라라의-이야기"];
+// 정주행 미리보기용 장면만 지정한다. 작품 목록과 검색에는 대표 표지를 유지한다.
+const previewScenes = new Map([
+  ["카오스-제너레이션", 235],
+  ["카오스-새로운-시작", 222],
+  ["카오스-냉기의-얼음산맥", 216],
+  ["카오스-대반격", 207],
+  ["카오스-어둠의-날개", 200],
+  ["카오스-제로", 186],
+  ["라스트-카오스", 252],
+  ["라라in-테일즈-아카데미", 179],
+]);
+
+// 작품 단위로 정주행한다. 확정한 경계 이후는 다음 시즌의 끝을 추정하지 않고 첫 공개순을 따른다.
+export const SEASON_ONE = [
+  "캐릭터-스토리", "카오스-제너레이션", "카오스-새로운-시작", "카오스-냉기의-얼음산맥",
+  "카오스-대반격", "카오스-어둠의-날개", "테런어드벤처", "카오스-제로", "시즌1-에필로그",
+];
+export const SEASON_TWO_START = "라라in-테일즈-아카데미";
+
+// 카오스만 읽을 때의 순서는 시즌 구분이나 미리보기 장면과 별개로 유지한다.
+export const CHAOS_ORDER = [
+  "카오스-제너레이션", "카오스-새로운-시작", "카오스-냉기의-얼음산맥", "카오스-대반격",
+  "카오스-어둠의-날개", "카오스-제로", "라스트-카오스",
+];
+
+function getChaosSeries(series: StorySeries[]) {
+  const byId = new Map(series.map(work => [work.id, work]));
+  return CHAOS_ORDER.flatMap(id => byId.get(id) ?? []);
+}
+
+export function getReadingOrder(series: StorySeries[], chaos = false) {
+  if (chaos) return { first: getChaosSeries(series), onward: [] };
+  const byId = new Map(series.map(work => [work.id, work]));
+  const first = SEASON_ONE.flatMap(id => byId.get(id) ?? []);
+  const academy = byId.get(SEASON_TWO_START);
+  const later = series.filter(work => !SEASON_ONE.includes(work.id) && work !== academy)
+    .sort((a, b) => compareEpisodes(a.episodes[0], b.episodes[0]));
+  return { first, onward: academy ? [academy, ...later] : later };
+}
+
+export function previewScene(work: StorySeries) {
+  return work.episodes.find((story) => story.id === previewScenes.get(work.id)) ?? work.representative;
+}
 
 // 공개 주소로 사용 중인 ID는 표시 이름이나 원본 태그가 바뀌어도 유지한다.
 export const SERIES_CATALOG: SeriesDefinition[] = [

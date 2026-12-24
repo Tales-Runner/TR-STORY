@@ -50,6 +50,6 @@ export default async function SeriesPage({ params }: { params: Promise<{ slug: s
         itemListElement: episodes.map((story, index) => ({ "@type": "ListItem", position: index + 1,
           name: story.subject, url: siteUrl(`/stories/${story.id}/`) })) } }} />
     <SeriesShell label={label} cover={representative.thumbnail} stories={episodes} favoriteId={representative.id}
-      related={getRelatedWorks(works, id)} />
+      related={getRelatedWorks(works, id)} chaosRelated={getRelatedWorks(works, id, true)} />
   </>;
 }

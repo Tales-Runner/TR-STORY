@@ -1,7 +1,8 @@
+import type { ReadingRoute } from "./list-navigation";
 import type { StoryEntry } from "./db";
 import { parseHashTags } from "./format";
 import { PROGRESS } from "./progress";
-import { compareEpisodes, normalizeStoryText, seriesForStory, seriesLabel, type StorySeries } from "./series";
+import { compareEpisodes, getReadingOrder, normalizeStoryText, seriesForStory, seriesLabel, type StorySeries } from "./series";
 import type { StoryListItem } from "./types";
 
 export type SortOrder = "desc" | "asc";
@@ -247,6 +248,21 @@ export function getReadingQueue(
 }
 
 export type ReadingItem = ReturnType<typeof getReadingQueue>[number];
+
+// 작품의 마지막 화까지 읽었을 때도 다음 작품부터 이어지도록 하나의 순서로 계산한다.
+export function getSeasonReading(
+  series: StorySeries[], readIds: Set<number>, progress: Map<number, number>,
+  lastReadAt: Map<number, number>, selected?: ReadingRoute,
+) {
+  const { first, onward } = getReadingOrder(series, selected === "chaos");
+  const works = [...first, ...onward];
+  const episodes = works.flatMap(work => work.episodes);
+  const action = getSeriesReadingAction(episodes, readIds, progress, lastReadAt);
+  const resumeIndex = action ? works.findIndex(work => work.episodes.includes(action.story)) : 0;
+  const boundary = first.length;
+  const initial = selected === 2 && onward.length ? boundary : selected === 1 ? 0 : resumeIndex;
+  return { works, action, resumeIndex, initial, boundary };
+}
 
 export function getSeriesCards({
   series, filtered, readIds, sort,

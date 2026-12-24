@@ -1,5 +1,7 @@
 import profiles from "../data/character-profiles.json";
+import { normalizeStoryText } from "./series";
 import { npcGroups } from "./npc-guides";
+import { npcPortraits } from "./npc-portraits";
 
 type Profile = {
   role?: string;
@@ -52,9 +54,14 @@ const playable = profiles.map((p): CharacterGuide => {
 });
 
 const npcs = Object.entries(npcGroups).flatMap(([npcGroup, group]) =>
-  group.map(({ name, summary, aliases }): CharacterGuide => ({
-    name, label: name, npcGroup, aliases, summary: typeof summary === "string" ? [summary] : summary,
-  })),
+  group.map(({ name, summary, aliases }): CharacterGuide => {
+    const file = npcPortraits[name];
+    const image = file && `${process.env.NEXT_PUBLIC_BASE_PATH ?? ""}/npc/${file}.webp`;
+    return {
+      name, label: name, npcGroup, aliases, summary: typeof summary === "string" ? [summary] : summary,
+      portrait: image ? { icon: image, image } : undefined,
+    };
+  }),
 );
 
 export const roster = [...playable, ...npcs];
@@ -64,4 +71,28 @@ export const characterGuides: Partial<Record<string, CharacterGuide>> = Object.f
 
 export function displayName(name: string) {
   return characterGuides[name]?.label ?? name;
+}
+
+const identities = roster.map(({ name, label, aliases = [] }) => ({
+  name, keys: [name, label, ...aliases].map(normalizeStoryText),
+}));
+
+export function findCharacterNames(query: string, exactOnly = false) {
+  const term = normalizeStoryText(query.trim().replace(/^#/, ""));
+  if (!term) return [];
+  const exact = identities.find(({ keys }) => keys.includes(term));
+  if (exact) return [exact.name];
+  if (exactOnly) return [];
+  return identities.filter(({ keys }) => keys.some((key) => key.includes(term))).map(({ name }) => name);
+}
+
+export function searchCharacterGuides(query: string) {
+  if (!query.trim()) return roster;
+  const names = new Set(findCharacterNames(query));
+  return roster.filter(({ name }) => names.has(name));
+}
+
+export function selectCharacterGuide(choices: CharacterGuide[], requested?: string): CharacterGuide | undefined {
+  const selected = requested && findCharacterNames(requested, true)[0];
+  return choices.find(({ name }) => name === selected) ?? choices[0];
 }

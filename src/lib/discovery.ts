@@ -1,7 +1,7 @@
 import { parseHashTags } from "./format";
-import { compareEpisodes, normalizeStoryText, type StorySeries } from "./series";
+import { compareEpisodes, getReadingOrder, SEASON_TWO_START, normalizeStoryText, type StorySeries } from "./series";
 import type { StoryListItem } from "./types";
-import { roster } from "./character-guides";
+import { findCharacterNames, roster } from "./character-guides";
 
 // 태그에 없는 인물은 제목이나 본문에서 확인한 회차만 번호로 연결한다.
 // 관련 회차에는 인물의 과거나 대회 명단도 포함한다. 비슷한 이름은 부분 문자열로 매칭하지 않는다.
@@ -63,25 +63,10 @@ export const additionalCast: Record<number, string[]> = {
     "셀리아", "라라", "사브리나", "마키"],
 };
 
-const identities = roster.map(({ name, label, aliases = [] }) => ({
-  name, keys: [name, label, ...aliases].map(normalizeStoryText),
-}));
-
-export function findCharacterNames(query: string, exactOnly = false) {
-  const term = normalizeStoryText(query.trim().replace(/^#/, ""));
-  if (!term) return [];
-  const exact = identities.find(({ keys }) => keys.includes(term));
-  if (exact) return [exact.name];
-  if (exactOnly) return [];
-  return identities.filter(({ keys }) => keys.some((key) => key.includes(term))).map(({ name }) => name);
-}
-
-// 홈에서도 정확한 이름과 별칭은 프로필과 같은 회차를 찾는다.
-// 부분 검색은 시리즈·회차에서 제목을, 인물 목록에서는 이름을 우선한다.
-export function resolveCatalogSearch(stories: StoryListItem[], query: string, byCharacter: boolean) {
-  const names = findCharacterNames(query, !byCharacter);
+// 시리즈와 회차 탭의 작품 검색에만 배역 정보를 쓴다.
+export function resolveCatalogSearch(stories: StoryListItem[], query: string) {
+  const names = findCharacterNames(query, true);
   if (!names.length) return { stories, query, names };
-  if (byCharacter) return { stories, query: "", names };
   const episodes = getCharacters(stories, { names }).flatMap((person) => person.episodes);
   // 등장 기록이 없는 '판도라'도 '판도라의 시호'라는 제목으로는 찾을 수 있다.
   if (!episodes.length) return { stories, query, names };
@@ -101,18 +86,22 @@ export function getCharacters(stories: StoryListItem[], options: { names?: strin
   });
 }
 
-export function getRelatedWorks(works: StorySeries[], id: string) {
-  const ordered = [...works].sort((a, b) => compareEpisodes(a.episodes[0], b.episodes[0]));
-  const current = ordered.find((work) => work.id === id);
-  if (!current) return [];
-  const chaos = current.label.includes("카오스");
-  const group = chaos ? ordered.filter((work) => work.label.includes("카오스")) : ordered;
-  const index = group.indexOf(current);
-  return [group[index - 1], group[index + 1]].flatMap((work) => work ? [{
-    id: work.id, label: work.label, cover: work.representative.thumbnail,
-    next: work === group[index + 1],
-    caption: (work === group[index - 1] ? "이전" : "다음") + (chaos ? " 카오스 작품" : " 공개작"),
-  }] : []);
+export function getRelatedWorks(works: StorySeries[], id: string, chaos = false) {
+  const { first, onward } = getReadingOrder(works, chaos);
+  const group = [...first, ...onward];
+  const index = group.findIndex(work => work.id === id);
+  if (index < 0) return [];
+  return [group[index - 1], group[index + 1]].flatMap(work => {
+    if (!work) return [];
+    const next = work === group[index + 1];
+    const crossing = next ? work.id === SEASON_TWO_START : id === SEASON_TWO_START;
+    return [{
+      id: work.id, label: work.label, cover: work.representative.thumbnail, next,
+      adjacentEpisodeId: next ? work.episodes.find(story => story.hasImages)?.id
+        : work.episodes.findLast(story => story.hasImages)?.id,
+      caption: chaos ? (next ? "다음 카오스 작품" : "이전 카오스 작품") : crossing ? (next ? "시즌 2 시작" : "시즌 1 마지막 작품") : (next ? "다음 작품" : "이전 작품"),
+    }];
+  });
 }
 
 export function matchingWork(works: StorySeries[], title: string) {

@@ -5,6 +5,7 @@ import { useRef } from "react";
 import type React from "react";
 import Link from "next/link";
 import { episodeTitleInSeries, normalizeStoryText } from "@/lib/series";
+import { readingPath } from "@/lib/list-navigation";
 import { seriesPath } from "@/lib/series-pages";
 import { useCoverLink } from "@/lib/use-reading-entry";
 import { formatDate, parseHashTags } from "@/lib/format";
@@ -113,7 +114,7 @@ export function SeriesCard({ data, reading, showMatches, direct, priority, compa
             <p className="shelf-card-meta">
               <span>총 {data.totalCount}편</span>
               {data.count < data.totalCount && <span>{data.count}편 일치</span>}
-              {data.readCount > 0 && <span className="shelf-card-reading">{progress}</span>}
+              {!compact && data.readCount > 0 && <span className="shelf-card-reading">{progress}</span>}
             </p>
           </div>
         </Link>
@@ -149,6 +150,7 @@ export function StoryRow({
   seriesRead,
   seriesTotal,
   inSeries = false,
+  chaos = false,
   onToggleBookmark,
 }: {
   story: StoryListItem;
@@ -159,6 +161,7 @@ export function StoryRow({
   seriesRead: number;
   seriesTotal: number;
   inSeries?: boolean;
+  chaos?: boolean;
   onToggleBookmark: (e: React.MouseEvent) => void;
 }) {
   const label = STORY_CATEGORY_LABEL[story.category] ?? "기타";
@@ -172,7 +175,7 @@ export function StoryRow({
     seriesRead > 0;
   const hasImages = story.hasImages;
   const fullHref = hasImages
-    ? `/stories/${story.id}/`
+    ? readingPath(`/stories/${story.id}/`, chaos)
     : `${OFFICIAL_STORY_BASE}/${story.id}`;
   const isVideo = story.category === STORY_CATEGORY.VIDEO;
   return (

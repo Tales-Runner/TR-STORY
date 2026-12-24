@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 
 type LibraryPage = "stories" | "records";
 
@@ -26,11 +26,13 @@ export function useSelectionLine<T extends HTMLElement>(selected: string) {
   return ref;
 }
 
-export function LibraryNav({ current, onSelect, query = "", onSearch }: {
+export function LibraryNav({ current, children, onSelect, query = "", onSearch, searchLabel = "작품, 캐릭터, 회차 검색" }: {
   current: LibraryPage;
+  children?: ReactNode;
   onSelect?: (href: string) => void;
   query?: string;
   onSearch?: (query: string) => void;
+  searchLabel?: string;
 }) {
   // 검색어가 있으면 주소나 뒤로 가기로 들어와도 검색창을 표시한다.
   const [editingEmpty, setEditingEmpty] = useState(false);
@@ -69,6 +71,7 @@ export function LibraryNav({ current, onSelect, query = "", onSearch }: {
         aria-current={current === "stories" && onSelect ? "page" : undefined}>
         테런 스토리
       </Link>
+      {children}
       <nav className="shelf-tools" aria-label="주요 탐색" hidden={expanded}>
         <Link className="shelf-tab" href="/me/" prefetch={false}
           aria-current={current === "records" ? "page" : undefined}>내 서재</Link>
@@ -93,7 +96,7 @@ export function LibraryNav({ current, onSelect, query = "", onSearch }: {
           if (value.trim()) input.current?.blur();
           else close();
         }}>
-        <input ref={input} type="search" name="q" placeholder="작품, 캐릭터, 회차 검색" aria-label="작품, 캐릭터, 회차 검색"
+        <input ref={input} type="search" name="q" placeholder={searchLabel} aria-label={searchLabel}
           value={value} onChange={(e) => {
             setEditingEmpty(!e.target.value);
             change(e.target.value);
