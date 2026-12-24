@@ -1,3 +1,5 @@
+import "./browsing.css";
+import "./home.css";
 import type { Metadata } from "next";
 import { fetchStoryList } from "@/lib/api";
 import { HomeShell } from "@/components/home-shell";

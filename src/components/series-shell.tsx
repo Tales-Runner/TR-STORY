@@ -112,12 +112,12 @@ export function SeriesShell({ label, cover, stories, favoriteId, related, chaosR
           {readCount > 0 && <p className="series-read-count">{stories.length}편 중 {readCount}편 읽음</p>}
           {storageError && <p role="alert" className="py-2 text-sm">{storageError}</p>}
           {!ready && first && <div className="series-actions">
-            <button type="button" disabled className="shelf-primary series-read-action">읽기 기록 확인 중…</button>
+            <button type="button" disabled className="series-read-action">읽기 기록 확인 중…</button>
           </div>}
           {ready && action && (
             <div className="series-actions">
               <Link href={readingPath(`/stories/${action.story.id}/${action.kind === "first" && !storageError ? "?start=1" : ""}`, chaos)} prefetch={false}
-                className="shelf-primary series-read-action">
+                className="series-read-action">
                 <span>{action.kind === "first" ? "처음부터 읽기" : action.kind === "resume" ? "이어 읽기" : "다음 회차 읽기"}</span>
                 {action.kind !== "first" && (
                   <small>

@@ -1,0 +1,104 @@
+.viewer-ending {
+  padding: 32px 18px max(108px, calc(90px + env(safe-area-inset-bottom)));
+  text-align: center;
+  color: #fff;
+}
+.ending-next {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 46px;
+  padding: 10px 20px;
+  border-radius: var(--control-radius);
+  color: var(--color-brand-strong);
+  background: var(--color-brand-soft);
+  font-size: 15px;
+  font-weight: 700;
+}
+.ending-next.ending-preview {
+  justify-content: flex-start;
+  width: min(100%, 410px);
+  gap: 14px;
+  padding: 8px 12px 8px 8px;
+  text-align: left;
+}
+.ending-preview small, .ending-preview strong { display: block; }
+.ending-preview small { margin-bottom: 3px; font-size: var(--type-caption); font-weight: 400; }
+.ending-preview strong { line-height: 1.35; overflow-wrap: anywhere; }
+.ending-link {
+  color: #e4e4e4;
+  min-height: var(--control-size);
+  padding: 10px 8px;
+  font-size: var(--type-control);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .ending-next:hover { text-decoration: underline; text-underline-offset: 3px; }
+}
+
+/* 뷰어의 목록 정렬은 이전 화와 다음 화의 순서를 바꾸지 않는다. */
+.episode-drawer {
+  --drawer-muted: #b8bbd4;
+  position: absolute;
+  inset: auto 0 0;
+  max-width: 720px;
+  max-height: 72dvh;
+  margin-inline: auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #151524;
+  border-radius: 16px 16px 0 0;
+  padding: 10px 12px max(10px, env(safe-area-inset-bottom));
+  color: white;
+}
+.drawer-title, .drawer-order, .drawer-episodes button { display: flex; align-items: center; }
+.drawer-title, .drawer-order { padding-inline: 8px; gap: 18px; }
+.drawer-title { justify-content: space-between; }
+.drawer-title h3 { font-weight: 700; word-break: keep-all; }
+.drawer-title span {
+  font-size: var(--type-meta);
+  color: var(--drawer-muted);
+  margin-left: 4px;
+  font-weight: 400;
+}
+.episode-drawer button {
+  min-height: var(--control-size);
+  font-size: var(--type-control);
+  color: var(--drawer-muted);
+  cursor: pointer;
+}
+.drawer-title button { flex: 0 0 var(--control-size); text-align: right; }
+.drawer-order button[aria-pressed="true"] { font-weight: 700; color: white; }
+.drawer-episodes { position: relative; overflow-y: auto; overscroll-behavior: contain; }
+.drawer-episodes button {
+  width: 100%;
+  gap: 12px;
+  padding: 10px 8px;
+  text-align: left;
+  border-radius: 6px;
+}
+.drawer-episodes button:hover { background: #222338; }
+.drawer-episodes button[aria-current] { background: var(--color-brand); color: #e9ecfb; }
+.drawer-episodes img {
+  flex: none;
+  width: min(26%, 90px);
+  aspect-ratio: var(--cover-ratio);
+  object-fit: contain;
+  border-radius: 4px;
+}
+.drawer-episodes strong {
+  display: block;
+  font-weight: 500;
+  color: white;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.drawer-episodes em {
+  white-space: nowrap;
+  margin-left: auto;
+  font-style: normal;
+  font-size: var(--type-caption);
+}
+.story-paper .episode-drawer button:focus-visible { outline: 2px solid white; outline-offset: -2px; }

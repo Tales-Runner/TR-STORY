@@ -1,3 +1,5 @@
+import "@/app/browsing.css";
+import "./library.css";
 import type { Metadata } from "next";
 import { fetchStoryList } from "@/lib/api";
 import { MyPageShell } from "@/components/my-page-shell";

@@ -1,3 +1,5 @@
+import "@/app/browsing.css";
+import "../series.css";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { fetchStoryList } from "@/lib/api";

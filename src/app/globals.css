@@ -1,11 +1,4 @@
 @import "tailwindcss";
-@import "./story-shelf.css";
-@import "./discovery.css";
-@import "./browsing.css";
-@import "./characters.css";
-@import "./home.css";
-@import "./featured.css";
-@import "./cover-motion.css";
 
 @font-face {
   font-family: "Paperlogy";
@@ -31,20 +24,11 @@
   src: url("./fonts/Paperlogy-7Bold.woff2") format("woff2");
 }
 
-@theme inline {
+@theme static inline {
   /* Brand */
   --color-brand: #363f72;
-  --color-brand-strong: #363f72;
+  --color-brand-strong: var(--color-brand);
   --color-brand-soft: #dce3f7;
-
-  /* Sidebar (dark) */
-  --color-sidebar-bg: #ffffff;
-  --color-sidebar-header: #363f72;
-  --color-sidebar-header-text: #ffffff;
-  --color-sidebar-border: #e5e7eb;
-  --color-sidebar-text: #344054;
-  --color-sidebar-text-muted: #706d69;
-  --color-sidebar-active: #363f72;
 
   /* Surface */
   --color-surface: #ffffff;
@@ -56,35 +40,63 @@
   --color-text-muted: #706d69;
   --color-text-soft: #625e5a;
 
-  /* Footer button */
-  --color-prob-bg: #364152;
-
   --font-sans:
     "Paperlogy", -apple-system, BlinkMacSystemFont,
     system-ui, "Segoe UI", sans-serif;
 }
 
+:root {
+  --control-size: 44px;
+  --control-radius: 5px;
+  --cover-ratio: 560 / 316;
+  --type-caption: 12px;
+  --type-meta: 13px;
+  --type-control: 14px;
+  --ease-enter: cubic-bezier(.2, .8, .2, 1);
+}
+
 html,
 body {
-  background: #ffffff;
+  background: var(--color-surface);
   color: var(--color-text);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
+html {
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  background: var(--color-surface-alt);
+  overscroll-behavior-y: none;
+}
+input,
+button,
+textarea,
+select {
+  font: inherit;
+}
 
-/* Suppress browser default focus ring for non-keyboard focus (mouse
-   clicks, programmatic .focus() from focus-trap). Keyboard Tab users
-   still get the :focus-visible ring for a11y. */
+.story-paper { overflow-x: clip; min-height: 100dvh; background: var(--color-surface); }
+.shelf-resume-link img, .ending-preview img { flex: none; object-fit: contain; border-radius: 3px; }
+.story-paper :is(a,button,input,select):focus-visible {
+  outline: 2px solid var(--color-brand);
+  outline-offset: 2px;
+}
 :focus:not(:focus-visible) {
   outline: none;
   box-shadow: none;
 }
 
-* {
-  box-sizing: border-box;
+html:has(.story-home), .no-scrollbar, .character-stage, .feature-order {
+  scrollbar-width: none;
 }
-
+html:has(.story-home)::-webkit-scrollbar,
+.no-scrollbar::-webkit-scrollbar,
+.character-stage::-webkit-scrollbar,
+.feature-order::-webkit-scrollbar {
+  display: none;
+}
 
 /* Animations */
 @keyframes fade-in {
@@ -112,7 +124,7 @@ body {
 }
 
 .animate-fade-in-up {
-  animation: fade-in-up 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: fade-in-up 0.32s var(--ease-enter) both;
 }
 
 @keyframes slide-up {
@@ -125,7 +137,7 @@ body {
 }
 
 .animate-slide-up {
-  animation: slide-up 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: slide-up 0.28s var(--ease-enter) both;
 }
 
 /* 첫 진입 시 한 번만 노출되는 "탭하면 메뉴" 힌트 — 짧게 떴다가 사라짐. */
@@ -149,47 +161,6 @@ body {
 
 .animate-tap-hint {
   animation: tap-hint 2.2s ease-out both;
-}
-
-/* Hide native scrollbar entirely — scroll position is conveyed by the
-   bottom progress bar inside the viewer instead. */
-.no-scrollbar {
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-}
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
-  width: 0;
-  height: 0;
-}
-
-/* Mobile-first reset */
-html {
-  -webkit-text-size-adjust: 100%;
-}
-body {
-  background: var(--color-surface-alt);
-  overscroll-behavior-y: none;
-}
-input,
-button,
-textarea,
-select {
-  font: inherit;
-}
-
-/* line-clamp utility (Tailwind v4 inline @utility, lightweight fallback) */
-.line-clamp-2 {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.line-clamp-3 {
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,85 +1,95 @@
-/* 선택한 메뉴의 실제 폭을 따라가는 표시선 */
-.selection-line { position: relative; }
-.selection-line::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  width: var(--line-width, 0);
-  transform: translateX(var(--line-left, 0));
-  height: 3px;
-  background: var(--ink);
-  border-radius: 2px;
-  pointer-events: none;
-}
-.saga-link { display: inline-flex; align-items: center; gap: 8px; min-height: 42px; color: var(--ink); font-size: 14px; }
-.saga-link:hover { text-decoration: underline; text-underline-offset: 4px; }
+@import "./navigation.css";
+@import "./cover-motion.css";
 
-/* 작품명과 표지는 회차 목록을, 편수 옆의 링크는 뷰어를 연다. */
-.shelf-tile { position: relative; }
-.shelf-tile:has(.cover-action) .shelf-card-meta { padding-right: 76px; }
-.cover-action { position: absolute; right: 0; bottom: -10px; }
-.cover-action a {
-  display: flex;
-  align-items: center;
-  min-height: 40px;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--ink);
+.story-home {
+  --bar-height: 68px;
+  --gutter: 18px;
+  --heading-size: clamp(21px, 2.2vw, 26px);
+  --ink: var(--color-brand);
+  --subtle: #686b7c;
+  --wash: #f2f4fa;
+  --ease: cubic-bezier(.32, .16, .32, 1);
+  max-width: 1152px;
+  margin-inline: auto;
 }
-@media (hover: hover) and (pointer: fine) {
-  .shelf-card:hover h3 { color: var(--ink); }
-  .cover-action a:hover { text-decoration: underline; text-underline-offset: 4px; }
-  @media (prefers-reduced-motion: no-preference) {
-    .shelf-tile .shelf-cover img { transition: transform 360ms cubic-bezier(.2,.55,.22,1); }
-    .shelf-tile:hover img { transform: scale(1.05); }
-  }
+@media (min-width: 640px) {
+  .story-home { --gutter: 28px; }
 }
-@media (max-width: 599px) {
-  .shelf-tile:has(.cover-action) .shelf-card-meta { padding-right: 59px; }
-  .cover-action a { font-size: 12px; }
-}
-
 @media (max-width: 799px) {
-  .shelf-main { padding-top: 8px; }
+  .story-home { --bar-height: 60px; }
 }
 @media (max-width: 600px) {
-  .catalog-tools { gap: 8px; }
-  .shelf-card-meta { gap: 2px 6px; }
+  .story-home { --bar-height: 55px; }
+}
+.story-home :where(button,select,summary) { cursor: pointer; }
+.story-home :where(h1,h2,h3,strong,button) { word-break: keep-all; overflow-wrap: anywhere; }
+.story-home :where(button,a) { -webkit-tap-highlight-color: transparent; }
+
+/* 작품 상세와 서재, 회차 목록 */
+.episode-groups, .series-page {
+  max-width: 916px;
+}
+.episode-groups, .series-page, .reading-library { margin-inline: auto; }
+.series-page, .reading-library { padding-inline: 20px; padding-bottom: 60px; }
+.episode-groups h2, .history-day h2 { color: var(--ink); font-weight: 700; }
+.related-works a, .liked-work, .liked-work a { display: flex; align-items: center; gap: 14px; }
+.related-works img, .liked-work img { object-fit: contain; border-radius: var(--control-radius); }
+.related-works small, .liked-work small, .related-works strong { display: block; }
+.related-works small, .liked-work small {
+  color: var(--subtle);
+  font-size: var(--type-meta);
+  margin-block: 4px;
 }
 
-/* 동작을 줄이도록 설정한 환경에서는 선택 상태만 즉시 바뀐다. */
-@media (prefers-reduced-motion: no-preference) {
-  .selection-line::after { transition: width 350ms var(--ease), transform 350ms var(--ease); }
-}
-/* 뷰어의 목록 정렬은 이전 화와 다음 화의 순서를 바꾸지 않는다. */
-.episode-drawer {
-  position: absolute;
-  inset: auto 0 0;
-  max-width: 720px;
-  max-height: 72dvh;
-  margin-inline: auto;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  background: #151524;
-  border-radius: 16px 16px 0 0;
-  padding: 10px 12px max(10px, env(safe-area-inset-bottom));
+/* 읽기와 목록 탐색 */
+.read-button, .library-empty > a, .series-read-action {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 46px;
+  padding-block: 10px;
+  border-radius: 7px;
+  background: var(--ink);
   color: white;
+  font-weight: 700;
 }
-.drawer-title, .drawer-order, .drawer-episodes button { display: flex; align-items: center; }
-.drawer-title, .drawer-order { padding-inline: 8px; gap: 18px; }
-.drawer-title { justify-content: space-between; }
-.drawer-title h3 { font-weight: 700; word-break: keep-all; }
-.drawer-title span { font-size: 13px; color: #b8bbd4; margin-left: 4px; font-weight: 400; }
-.episode-drawer button { min-height: 44px; font-size: 14px; color: #b8bbd4; cursor: pointer; }
-.drawer-title button { flex: 0 0 44px; text-align: right; }
-.drawer-order button[aria-pressed="true"] { font-weight: 700; color: white; }
-.drawer-episodes { position: relative; overflow-y: auto; overscroll-behavior: contain; }
-.drawer-episodes button { width: 100%; gap: 12px; padding: 10px 8px; text-align: left; border-radius: 6px; }
-.drawer-episodes button:hover { background: #222338; }
-.drawer-episodes button[aria-current] { background: #363f72; color: #e9ecfb; }
-.drawer-episodes img { flex: none; width: min(26%, 90px); aspect-ratio: 560/316; object-fit: contain; border-radius: 4px; }
-.drawer-episodes strong { display: block; font-weight: 500; color: white; word-break: keep-all; overflow-wrap: anywhere; }
-.drawer-episodes em { white-space: nowrap; margin-left: auto; font-style: normal; font-size: 12px; }
-.story-paper .episode-drawer button:focus-visible { outline: 2px solid white; outline-offset: -2px; }
+.read-button, .library-empty > a { gap: 14px; padding-inline: 21px; font-size: 15px; }
+.browse-back, .library-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: var(--control-size);
+  color: var(--subtle);
+  font-size: var(--type-control);
+  font-weight: 500;
+}
+.story-sort {
+  min-height: var(--control-size);
+  padding: 0 2px;
+  background: transparent;
+  color: var(--subtle);
+  font-size: var(--type-control);
+  field-sizing: content;
+}
+.story-sort option { color: var(--color-text); }
+@media (max-width: 600px) {
+  .story-sort { font-size: var(--type-meta); }
+}
+@media (max-width: 420px) {
+  .read-button { gap: 7px; font-size: var(--type-control); padding-inline: 15px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .story-home :where(a, button, input, .story-row img, .story-row h3) {
+    transition: transform 230ms var(--ease), background-color 170ms, color 170ms, filter 230ms;
+  }
+  .story-home button:active, .read-button:active { transform: scale(.965); }
+}
+@media (hover: hover) and (pointer: fine) {
+  .related-works a:hover, .library-link:hover, .favorite-button:hover, .story-sort:hover { color: var(--ink); }
+  .read-button:hover, .series-read-action:hover { background: #272f5d; text-decoration: none; }
+  .story-row:hover img { filter: saturate(1.14); }
+  @media (prefers-reduced-motion: no-preference) {
+    .story-row:hover img { transform: scale(1.04); }
+  }
+}
