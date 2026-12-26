@@ -310,6 +310,21 @@ export async function measureSnapshot(dir = dataDirectory()) {
   if (requested) saveSnapshot(dir, stories, meta.updatedAt);
 }
 
+function summarizeChanges(previous: OutputStory[], next: Pick<OutputStory, "id" | "subject">[]) {
+  const previousIds = new Set(previous.map((story) => story.id));
+  const nextIds = new Set(next.map((story) => story.id));
+  const added = next.filter((story) => !previousIds.has(story.id));
+  const missing = previous.filter((story) => !nextIds.has(story.id));
+  const format = (stories: typeof next) =>
+    stories.map(({ id, subject }) => `${id} ${subject.replace(/\s+/g, " ").trim()}`).join(" | ") || "none";
+
+  console.log("기존 스냅샷과 공식 목록 비교");
+  console.log(`  snapshot count: ${previous.length} -> ${next.length}`);
+  console.log(`  added: ${format(added)}`);
+  console.log(`  removed: ${format(missing)}`);
+  return missing;
+}
+
 export async function main(dir = dataDirectory()) {
   console.log("📚 Fetching stories…");
   const list = await upstream<UpstreamListResponse>(
@@ -331,14 +346,11 @@ export async function main(dir = dataDirectory()) {
   const outPath = join(dir, "stories.json");
   const previousCounts = new Map<number, number>();
   const previous: OutputStory[] = existsSync(outPath) ? JSON.parse(readFileSync(outPath, "utf8")) : [];
-  if (previous.length) {
-    const uniqueIds = new Set(items.map(({ item }) => item.id));
-    const missing = previous.filter((story) => !uniqueIds.has(story.id));
-    if (missing.length) {
-      throw new Error(`기존 회차 누락: ${missing.map((story) => story.id).join(", ")}`);
-    }
-    for (const story of previous) previousCounts.set(story.id, story.images.length);
+  const missing = summarizeChanges(previous, items.map(({ item }) => item));
+  if (missing.length) {
+    throw new Error(`기존 회차 누락: ${missing.map((story) => story.id).join(", ")}`);
   }
+  for (const story of previous) previousCounts.set(story.id, story.images.length);
   console.log(`  found ${items.length} stories; fetching details…`);
 
   const out: OutputStory[] = [];

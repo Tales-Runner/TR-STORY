@@ -88,11 +88,33 @@ describe("refresh integrity", () => {
     expect(() => checkSnapshot(dir)).toThrow("순번");
   });
 
-  it("보유 회차가 새 ID로 대체되면 편수가 같아도 두 파일을 보존한다", async () => {
+  it("기존 제목이 바뀌어도 새 ID만 추가 목록에 한 줄로 기록한다", async () => {
+    seed(1, 1);
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    const itemList = [{ ...item, id: 2, subject: "새\n회차" }, { ...item, subject: "수정된 제목" }];
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(response({ ...list, list: [{ openYear: "2026년", itemList }] }))
+      .mockResolvedValueOnce(response(detail))
+      .mockResolvedValueOnce(response(detail))
+      .mockResolvedValueOnce(header()));
+    const refresh = main(dir);
+    await vi.runAllTimersAsync();
+    await refresh;
+    expect(log).toHaveBeenCalledWith("  snapshot count: 1 -> 2");
+    expect(log).toHaveBeenCalledWith("  added: 2 새 회차");
+    expect(log).toHaveBeenCalledWith("  removed: none");
+    expect(checkSnapshot(dir).totalCount).toBe(2);
+  });
+
+  it("편수가 같아도 교체된 ID를 모두 기록하고 두 파일을 보존한다", async () => {
     const original = seed(2, 1);
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
     const fetch = vi.fn().mockResolvedValueOnce(response(list));
     vi.stubGlobal("fetch", fetch);
     await expect(main(dir)).rejects.toThrow("기존 회차 누락: 2");
+    expect(log).toHaveBeenCalledWith("  snapshot count: 1 -> 1");
+    expect(log).toHaveBeenCalledWith("  added: 1 회차");
+    expect(log).toHaveBeenCalledWith("  removed: 2 회차");
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(contents()).toEqual(original);
   });
