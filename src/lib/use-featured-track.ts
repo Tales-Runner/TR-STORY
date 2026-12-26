@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useEffectEvent, useRef, useState, type DragEvent, type MouseEvent, type PointerEvent } from "react";
+import { shouldTurnPreview } from "./featured-preview";
 
-type Drag = { id: number; x: number; y: number; offset: number; width: number };
+type Drag = { id: number; x: number; y: number; time: number; offset: number; width: number };
 const translate = (x: number) => `translate3d(${x * 100}%, 0, 0)`;
 const depth = -.32;
 
@@ -42,6 +43,7 @@ export function useFeaturedTrack(count: number, initial: number, onMove: (next: 
     const track = art.current;
     if (!track || !by || count < 2) return;
     const to = wrap(by);
+    if (to === index) return;
     const side = Math.sign(by);
     // 연속으로 누르면 화면에 걸쳐 있는 표지의 현재 위치에서 이어 간다.
     const positions = new Map([[index, offset], [to, side + offset]]);
@@ -67,8 +69,8 @@ export function useFeaturedTrack(count: number, initial: number, onMove: (next: 
       const shift = revert ? offset : positions.get(to)!;
       const options = {
         id: "feature-turn",
-        duration: 165 + 355 * Math.min(1, Math.abs(shift)),
-        easing: offset || positions.size > 2 ? "cubic-bezier(.16,.64,.28,1)" : "cubic-bezier(.32,.06,.23,1)",
+        duration: 135 + (offset ? 175 : 245) * Math.min(1, Math.abs(shift)),
+        easing: "cubic-bezier(.2,.8,.2,1)",
       };
       for (const [i, from] of positions) {
         const { page, picture } = layers(track, i);
@@ -90,12 +92,12 @@ export function useFeaturedTrack(count: number, initial: number, onMove: (next: 
     const gesture = drag.current;
     if (!gesture || gesture.id !== event.pointerId) return;
     drag.current = null;
-    const { offset, width } = gesture;
+    const { offset, width, time } = gesture;
     if (!offset) {
       if (swiped.current) clear();
       return;
     }
-    move(-Math.sign(offset), offset / width, cancelled || Math.abs(offset) < Math.min(64, width * .16));
+    move(-Math.sign(offset), offset / width, cancelled || !shouldTurnPreview(offset, width, event.timeStamp - time));
   }
 
   const advance = useEffectEvent(() => {
@@ -150,16 +152,22 @@ export function useFeaturedTrack(count: number, initial: number, onMove: (next: 
       swiped.current = false;
       const { currentTarget, pointerId: id, clientX: x, clientY: y } = event;
       // 링크에서 포인터를 잡아야 드래그하지 않은 탭이 해당 회차로 연결된다.
-      (event.target as Element).closest("a")?.setPointerCapture(id);
-      drag.current = { id, x, y, offset: 0, width: currentTarget.clientWidth };
+      const control = (event.target as Element).closest("a") ?? currentTarget;
+      control.setPointerCapture(id);
+      drag.current = { id, x, y, time: event.timeStamp, offset: 0, width: currentTarget.clientWidth };
     },
     onPointerMove(event: PointerEvent<HTMLDivElement>) {
       const g = drag.current;
       if (!g || g.id !== event.pointerId) return;
       const dx = event.clientX - g.x;
       if (!swiped.current) {
-        if (Math.abs(dx) < 7 || Math.abs(dx) <= Math.abs(event.clientY - g.y)) return;
+        const dy = event.clientY - g.y;
+        if (Math.max(Math.abs(dx), Math.abs(dy)) < 8) return;
         swiped.current = true;
+        if (Math.abs(dx) <= Math.abs(dy)) {
+          drag.current = null;
+          return;
+        }
         setPaused(true);
         clear();
       }

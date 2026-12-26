@@ -7,7 +7,7 @@ import {
   listAllIds,
 } from "@/lib/api";
 import { getStoryNavigation } from "@/lib/story-selectors";
-import { isSafeImageUrl } from "@/lib/format";
+import { nextImageSources } from "@/lib/viewer-images";
 import { StoryViewer } from "@/components/story-viewer";
 import { siteUrl } from "@/lib/constants";
 import { getRelatedWorks } from "@/lib/discovery";
@@ -80,7 +80,6 @@ export default async function StoryPage({
   // 회차 목록은 작품별로 유지하고 정주행 경계에서만 이웃 작품을 연결한다.
   const { siblings, yearLabel } = getStoryNavigation(detail, list);
 
-  // Next 회차의 첫 1~2 패널을 prefetch 후보로 전달 (이어 읽기 체감 속도용).
   const idx = siblings.findIndex((s) => s.id === n);
   const nextSibling =
     idx >= 0 && idx < siblings.length - 1 ? siblings[idx + 1] : null;
@@ -90,15 +89,13 @@ export default async function StoryPage({
   const chaosRelated = getRelatedWorks(works, seriesId, true);
   const nextWork = nextSibling ? undefined : related.find((work) => work.next);
   const previousWorkEnd = idx === 0 ? related.find((work) => !work.next)?.adjacentEpisodeId : undefined;
-  const nextId = nextSibling?.id ?? nextWork?.adjacentEpisodeId;
-  const nextDetail = nextId
-    ? await fetchStoryDetail(nextId).catch(() => null)
-    : null;
-  const nextPreloadImages =
-    nextDetail?.images
-      .slice(0, 1)
-      .map((i) => i.imageUrl)
-      .filter(isSafeImageUrl) ?? [];
+  const nextPreloadImages = await nextImageSources(
+    nextSibling ? [nextSibling.id] : [
+      nextWork?.adjacentEpisodeId,
+      chaosRelated.find((work) => work.next)?.adjacentEpisodeId,
+    ],
+    fetchStoryDetail
+  );
 
   return (<>
     <JsonLd data={{ "@context": "https://schema.org", "@type": "BreadcrumbList",

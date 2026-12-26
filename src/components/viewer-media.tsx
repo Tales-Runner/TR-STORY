@@ -1,17 +1,19 @@
+import { memo } from "react";
 import type { StoryDetail } from "@/lib/types";
+import type { PanelLoadPlan } from "@/lib/viewer-images";
 import { isSafeImageUrl, youtubeId } from "@/lib/format";
 import { WebtoonImage } from "./webtoon-image";
 
-export function ViewerMedia({
+export const ViewerMedia = memo(function ViewerMedia({
   story,
   isRead,
   onMarkRead,
-  restoreThrough = -1,
+  panelPlan,
 }: {
   story: StoryDetail;
   isRead: boolean;
   onMarkRead: () => void;
-  restoreThrough?: number;
+  panelPlan: PanelLoadPlan | null;
 }) {
   const vid = story.category === 2 ? youtubeId(story.images[0]?.movieUrl) : null;
 
@@ -42,17 +44,18 @@ export function ViewerMedia({
   return (
     <div className="w-full">
       {story.images
-        .map((img) => img.imageUrl)
-        .filter(isSafeImageUrl)
-        .map((src, i) => (
+        .flatMap(({ imageUrl, width, height }) => isSafeImageUrl(imageUrl) ? [{ src: imageUrl, width, height }] : [])
+        .map(({ src, width, height }, i) => (
           <WebtoonImage
             key={`${story.id}-${i}`}
             src={src}
+            width={width}
+            height={height}
             alt={`${story.subject} - ${i + 1}`}
             panel={i}
-            priority={i < 2 || i <= restoreThrough}
+            plan={panelPlan}
           />
         ))}
     </div>
   );
-}
+});

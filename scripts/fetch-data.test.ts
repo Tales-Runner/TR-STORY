@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import {
   mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync,
 } from "node:fs";
-import { checkSnapshot, dataDirectory, main, validateDetail, validateListResponse } from "./fetch-data";
+import { checkSnapshot, dataDirectory, main, measureSnapshot, validateDetail, validateListResponse } from "./fetch-data";
 
 vi.mock("node:fs", async (importOriginal) => {
   const fs = await importOriginal<typeof import("node:fs")>();
@@ -19,6 +19,8 @@ const item = {
 const list = { totalCount: 1, list: [{ openYear: "2026년", itemList: [item] }] };
 const panel = { itemId: 1, id: 1, imageUrl: item.thumbnail, movieUrl: null, viewOrder: 1, comments: "" };
 const detail = { info: { subject: "회차", openDt: "20260204", hashTagSubject: "웹툰", itemList: [panel] } };
+// PNG의 너비와 높이를 담은 IHDR까지의 바이트만 사용한다.
+const header = () => new Response(Buffer.from("89504e470d0a1a0a0000000d4948445200000320000012c0", "hex"), { status: 206 });
 const response = (result: unknown) => new Response(JSON.stringify({ resCd: "0000", result }));
 
 afterEach(() => {
@@ -117,6 +119,45 @@ describe("refresh integrity", () => {
     expect(() => validateDetail(panels([1, 2, 2]), 1)).toThrow("중복");
   });
 
+  it("보유 이미지의 크기만 보충할 때는 전체 확인 시각을 유지하며 중복 URL은 한 번만 읽는다", async () => {
+    seed(1, 2);
+    const fetch = vi.fn().mockResolvedValueOnce(header());
+    vi.stubGlobal("fetch", fetch);
+    await measureSnapshot(dir);
+    await measureSnapshot(dir);
+    const [story] = JSON.parse(readFileSync(join(dir, "stories.json"), "utf8"));
+    expect(story.images).toMatchObject([{ width: 800, height: 4800 }, { width: 800, height: 4800 }]);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch.mock.calls[0][1]).toMatchObject({ redirect: "error", headers: { Range: "bytes=0-4095" } });
+    expect(checkSnapshot(dir).updatedAt).toBe("2026-01-01T00:00:00.000Z");
+  });
+
+  it("저장된 이미지 크기는 유효한 너비와 높이가 쌍으로 있어야 한다", () => {
+    seed(1, 1);
+    for (const size of [{ width: 20 }, { width: -1, height: 800 }, { width: 0.5, height: 5 }]) {
+      writeFileSync(join(dir, "stories.json"), JSON.stringify([
+        { ...item, openYear: "2026년", images: [{ ...panel, ...size }] },
+      ]));
+      expect(() => checkSnapshot(dir)).toThrow("이미지 크기");
+    }
+  });
+
+  it("수집할 때 기존 URL의 이미지 크기는 재사용한다", async () => {
+    seed(1, 1);
+    writeFileSync(join(dir, "stories.json"), JSON.stringify([
+      { ...item, openYear: "2026년", images: [{ ...panel, width: 900, height: 3200 }] },
+    ]));
+    const fetch = vi.fn().mockResolvedValueOnce(response(list)).mockResolvedValueOnce(response(detail));
+    vi.stubGlobal("fetch", fetch);
+    const refresh = main(dir);
+    await vi.runAllTimersAsync();
+    await refresh;
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(readFileSync(join(dir, "stories.json"), "utf8"))[0].images[0]).toMatchObject({
+      width: 900, height: 3200,
+    });
+  });
+
   it("메타데이터와 회차 수가 다르면 배포 전 검증에 실패한다", () => {
     seed(1, 1);
     expect(checkSnapshot(dir).totalCount).toBe(1);
@@ -158,7 +199,8 @@ describe("refresh integrity", () => {
   });
 
   it("writes both files only after a complete refresh, using bounded requests without Origin", async () => {
-    const fetch = vi.fn().mockResolvedValueOnce(response(list)).mockResolvedValueOnce(response(detail));
+    const fetch = vi.fn().mockResolvedValueOnce(response(list)).mockResolvedValueOnce(response(detail))
+      .mockResolvedValueOnce(header());
     vi.stubGlobal("fetch", fetch);
     const refresh = main(dir);
     await vi.runAllTimersAsync();
@@ -166,7 +208,7 @@ describe("refresh integrity", () => {
     expect(checkSnapshot(dir).totalCount).toBe(1);
     expect(writeFileSync).toHaveBeenCalledTimes(2);
     const writes = vi.mocked(writeFileSync).mock.calls;
-    expect(JSON.parse(String(writes[0][1]))).toHaveLength(1);
+    expect(JSON.parse(String(writes[0][1]))).toMatchObject([{ images: [{ width: 800, height: 4800 }] }]);
     expect(JSON.parse(String(writes[1][1]))).toMatchObject({ totalCount: 1, latestOpenDt: "20260204" });
     for (const [, options] of fetch.mock.calls as unknown as [string, RequestInit][]) {
       expect(new Headers(options.headers).has("Origin")).toBe(false);

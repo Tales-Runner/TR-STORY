@@ -80,6 +80,8 @@ jobs:
   # 쓰기 권한은 외부 API나 프로젝트 코드를 실행하지 않는 작업에만 부여한다.
   record:
     needs: build
+    outputs:
+      source_sha: ${{ steps.persist.outputs.source_sha }}
     if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -92,6 +94,7 @@ jobs:
           name: verified-stories
           path: src/data
       - name: Pages 빌드에 사용한 두 파일을 Vercel 운영 브랜치에 기록
+        id: persist
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -101,6 +104,7 @@ jobs:
           fi
           # 수집 도중 main이 변경됐으면 강제 덮어쓰기 없이 실패한다.
           git push origin HEAD:refs/heads/main
+          echo "source_sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
           echo "배포 스냅샷 커밋 $(git rev-parse HEAD)" >> "$GITHUB_STEP_SUMMARY"
 
   # 기본 토큰의 push는 새 Actions 실행을 만들지 않으므로 이 실행에서 배포한다.
@@ -111,12 +115,28 @@ jobs:
       (github.event_name == 'push' || needs.record.result == 'success')
     runs-on: ubuntu-latest
     permissions:
+      contents: read
       pages: write
       id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - name: 이전 실행의 산출물이 최신 main을 덮어쓰지 않도록 확인
+        id: source
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_SHA: ${{ needs.record.outputs.source_sha || github.sha }}
+        run: |
+          current="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)"
+          if [ "$current" = "$SOURCE_SHA" ]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+            echo "Pages 배포 원본 $SOURCE_SHA" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "main이 $current 로 변경되어 $SOURCE_SHA 배포를 건너뜁니다." >> "$GITHUB_STEP_SUMMARY"
+          fi
       - uses: actions/configure-pages@v5
+        if: steps.source.outputs.current == 'true'
       - id: deployment
+        if: steps.source.outputs.current == 'true'
         uses: actions/deploy-pages@v4

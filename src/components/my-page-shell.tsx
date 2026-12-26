@@ -3,10 +3,11 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { db } from "@/lib/db";
-import { getStorySeries, seriesLabel } from "@/lib/series";
+import { getStorySeries, seriesForStory, seriesLabel } from "@/lib/series";
 import { seriesPath } from "@/lib/series-pages";
-import { getReadingQueue, getReadTimeline, getTimedStories, mapStoriesById } from "@/lib/story-selectors";
-import { readListReturn, rememberList } from "@/lib/list-navigation";
+import { getReadingQueue, getReadTimeline, getSeasonReading, getTimedStories, mapStoriesById } from "@/lib/story-selectors";
+import { readListReturn, readingPath, rememberList } from "@/lib/list-navigation";
+import { isChaosRoute, useReadingRoute } from "@/lib/use-chaos-route";
 import type { StoryListItem } from "@/lib/types";
 import { useReadStatus } from "@/lib/use-read-status";
 import { useReadingEntry } from "@/lib/use-reading-entry";
@@ -24,6 +25,7 @@ const tabs = [
 type Tab = typeof tabs[number][0];
 
 export function MyPageShell({ stories }: { stories: StoryListItem[] }) {
+  const route = useReadingRoute();
   const [tab, setTab] = useState<Tab>("continue");
   const [legacyError, setLegacyError] = useState(false);
   const { readIds, bookmarkIds, progress, lastReadAt, entries, ready, storageError, refresh, toggleBookmark, toggleFavorite } = useReadStatus();
@@ -49,7 +51,9 @@ export function MyPageShell({ stories }: { stories: StoryListItem[] }) {
 
   const byId = useMemo(() => mapStoriesById(stories), [stories]);
   const series = useMemo(() => getStorySeries(stories), [stories]);
-  const queue = useMemo(() => getReadingQueue(series, readIds, progress, lastReadAt), [series, readIds, progress, lastReadAt]);
+  const queue = useMemo(() => getReadingQueue(series, readIds, progress, lastReadAt, route), [series, readIds, progress, lastReadAt, route]);
+  const completed = tab === "continue" && !queue.length && readIds.size > 0 &&
+    getSeasonReading(series, readIds, progress, lastReadAt, route).completed;
   const bookmarks = getTimedStories(entries, byId, "bookmarkedAt");
   const legacy = getTimedStories(entries, byId, "favoritedAt");
   const likes = getTimedStories(entries, byId, "seriesFavoritedAt").flatMap(({ story }) =>
@@ -62,8 +66,13 @@ export function MyPageShell({ stories }: { stories: StoryListItem[] }) {
   });
   const active = tabs.find(([id]) => id === tab) ?? tabs[0];
 
+  function workPath(id: string) {
+    return readingPath(seriesPath(id), isChaosRoute(route, id));
+  }
+
   function row(story: StoryListItem) {
     return <StoryRow story={story} read={readIds.has(story.id)} bookmark={bookmarkIds.has(story.id)}
+      chaos={isChaosRoute(route, seriesForStory(story).id)}
       progress={progress.get(story.id) ?? 0} seriesLabel={seriesLabel(story)} seriesRead={0} seriesTotal={0}
       onToggleBookmark={() => void toggleBookmark(story.id)} />;
   }
@@ -83,7 +92,10 @@ export function MyPageShell({ stories }: { stories: StoryListItem[] }) {
       <div ref={tabsRef} role="group" aria-label="서재 목록" className="view-switch library-switch selection-line">
         {tabs.map(([id, title]) => <button type="button" key={id} aria-pressed={id === tab} onClick={() => {
           if (tab === id) return;
-          window.history.pushState(null, "", window.location.pathname + (id === "continue" ? "" : "?tab=" + id));
+          const url = new URL(window.location.href);
+          if (id === "continue") url.searchParams.delete("tab");
+          else url.searchParams.set("tab", id);
+          window.history.pushState(null, "", url);
           setTab(id);
         }}>{title}</button>)}
       </div>
@@ -91,19 +103,22 @@ export function MyPageShell({ stories }: { stories: StoryListItem[] }) {
       <div ref={entryRef}>
         {!ready ? <p role="status" className="py-10">읽기 기록을 불러오는 중…</p> : <>
           {!counts[tab] && <section className="library-empty">
-            <h2>{active[2]}</h2><p>{active[3]}</p>
-            <Link href="/">작품 둘러보기</Link>
+            {completed ? <>
+              <h2>{route === "chaos" ? "카오스 정주행을 마쳤어요" : "모든 작품을 다 읽었어요"}</h2>
+              <p>읽은 기록에서 다시 보고 싶은 회차를 찾아보세요.</p>
+            </> : <><h2>{active[2]}</h2><p>{active[3]}</p></>}
+            <Link href={readingPath("/", route === "chaos")}>작품 둘러보기</Link>
           </section>}
           {tab === "continue" && <ul className="library-queue">
             {queue.map((item) => <li key={item.work.id}>
-              <ReadingLink item={item}/>
-              <Link href={seriesPath(item.work.id)} prefetch={false} className="library-link"
+              <ReadingLink item={item} chaos={isChaosRoute(route, item.work.id)}/>
+              <Link href={workPath(item.work.id)} prefetch={false} className="library-link"
                 aria-label={item.work.label + " 회차 목록"}>회차 목록</Link>
             </li>)}
           </ul>}
           {tab === "likes" && <ul>
             {likes.map((work) => <li key={work.id} className="liked-work">
-              <Link href={seriesPath(work.id)} prefetch={false}>
+              <Link href={workPath(work.id)} prefetch={false}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={work.representative.thumbnail} alt="" width={126} height={71} referrerPolicy="no-referrer" />
                 <div><strong>{work.label}</strong><small>전체 {work.episodes.length}편</small></div>
@@ -116,7 +131,7 @@ export function MyPageShell({ stories }: { stories: StoryListItem[] }) {
             {progressRows.length > 0 && <details className="progress-list">
               <summary>작품별 읽은 편수</summary>
               {progressRows.map(({ work, count }) =>
-                <Link key={work.id} prefetch={false} href={seriesPath(work.id)}>
+                <Link key={work.id} prefetch={false} href={workPath(work.id)}>
                   <strong>{work.label}</strong><span>{count}/{work.episodes.length}편 보기</span>
                 </Link>)}
             </details>}
@@ -134,7 +149,7 @@ export function MyPageShell({ stories }: { stories: StoryListItem[] }) {
         <summary>이전에 즐겨찾은 회차 {legacy.length}편</summary>
         {legacyError && <p role="alert">즐겨찾기를 해제하지 못했어요.</p>}
         {legacy.map(({ story }) => <div className="legacy-entry" key={story.id}>
-          <Link href={`/stories/${story.id}/`} prefetch={false}>{story.subject}</Link>
+          <Link href={readingPath(`/stories/${story.id}/`, isChaosRoute(route, seriesForStory(story).id))} prefetch={false}>{story.subject}</Link>
           <button type="button" onClick={() => void removeLegacy(story.id)} aria-label={story.subject + " 즐겨찾기 해제"}>해제</button>
         </div>)}
       </details>}

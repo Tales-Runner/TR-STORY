@@ -9,6 +9,8 @@ import {
 } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import type { StoryImage } from "../src/lib/types";
+import { fillDimensions, hasDimensions } from "./panel-dimensions";
 import { isSafeImageUrl, youtubeId } from "../src/lib/format";
 
 const API_BASE = "https://tr.rhaon.co.kr/webb";
@@ -119,11 +121,7 @@ interface OutputStory {
   hashTagSubject: string;
   thumbnail: string;
   // 영상 패널은 imageUrl·viewOrder 가 null (movieUrl 만 존재).
-  images: {
-    imageUrl: string | null;
-    movieUrl: string | null;
-    viewOrder: number | null;
-  }[];
+  images: StoryImage[];
 }
 
 // ── 런타임 스키마 검증 ──────────────────────────────────────────────
@@ -217,6 +215,9 @@ function validatePanels(panels: Panel[], id: number, category?: number) {
     if (hasImage && !isSafeImageUrl(it.imageUrl)) {
       throw new SchemaError(`detail(${id}) 표시할 수 없는 이미지 주소`);
     }
+    if ((it.width !== undefined || it.height !== undefined) && (!hasImage || !hasDimensions(it))) {
+      throw new SchemaError(`detail(${id}) 잘못된 이미지 크기`);
+    }
     if (hasMovie && (panels.length !== 1 || !youtubeId(it.movieUrl))) {
       throw new SchemaError(`detail(${id}) 재생할 수 없는 영상 구성 또는 주소`);
     }
@@ -259,7 +260,7 @@ export function checkSnapshot(dir = dataDirectory()) {
   return meta;
 }
 
-function saveSnapshot(dir: string, stories: OutputStory[]) {
+function saveSnapshot(dir: string, stories: OutputStory[], updatedAt = new Date().toISOString()) {
   mkdirSync(dir, { recursive: true });
   const data = join(dir, "stories.json");
   const meta = join(dir, "data-meta.json");
@@ -271,7 +272,7 @@ function saveSnapshot(dir: string, stories: OutputStory[]) {
   try {
     writeFileSync(stagedData, JSON.stringify(stories, null, 2));
     writeFileSync(stagedMeta, JSON.stringify({
-      updatedAt: new Date().toISOString(),
+      updatedAt,
       totalCount: stories.length,
       latestOpenDt: latestDate(stories),
     }, null, 2) + "\n");
@@ -295,6 +296,20 @@ function saveSnapshot(dir: string, stories: OutputStory[]) {
   }
 }
 
+async function measureImages(stories: OutputStory[], previous: OutputStory[] = []) {
+  const result = await fillDimensions(stories.flatMap(s => s.images), previous.flatMap(s => s.images));
+  console.log(`이미지 크기 신규 조회 ${result.requested}개, 미확인 ${result.missing}개`);
+  return result;
+}
+
+// 기존 회차의 크기만 갱신했을 때는 마지막 전체 수집 일자를 바꾸지 않는다.
+export async function measureSnapshot(dir = dataDirectory()) {
+  const meta = checkSnapshot(dir);
+  const stories: OutputStory[] = JSON.parse(readFileSync(join(dir, "stories.json"), "utf8"));
+  const { requested } = await measureImages(stories);
+  if (requested) saveSnapshot(dir, stories, meta.updatedAt);
+}
+
 export async function main(dir = dataDirectory()) {
   console.log("📚 Fetching stories…");
   const list = await upstream<UpstreamListResponse>(
@@ -315,8 +330,8 @@ export async function main(dir = dataDirectory()) {
   }
   const outPath = join(dir, "stories.json");
   const previousCounts = new Map<number, number>();
-  if (existsSync(outPath)) {
-    const previous: OutputStory[] = JSON.parse(readFileSync(outPath, "utf8"));
+  const previous: OutputStory[] = existsSync(outPath) ? JSON.parse(readFileSync(outPath, "utf8")) : [];
+  if (previous.length) {
     const uniqueIds = new Set(items.map(({ item }) => item.id));
     const missing = previous.filter((story) => !uniqueIds.has(story.id));
     if (missing.length) {
@@ -363,6 +378,7 @@ export async function main(dir = dataDirectory()) {
   }
   process.stdout.write("\n");
 
+  await measureImages(out, previous);
   saveSnapshot(dir, out);
   console.log(`전체 ${out.length}편 및 확인 시각 저장 완료`);
 }
@@ -371,7 +387,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (process.argv[2] === "--check") {
     console.log(checkSnapshot());
   } else {
-    main().catch((err) => {
+    const action = process.argv[2] === "--measure" ? measureSnapshot : main;
+    action().catch((err) => {
       console.error("Fatal:", err);
       process.exitCode = 1;
     });

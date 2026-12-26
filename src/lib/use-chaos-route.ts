@@ -1,14 +1,30 @@
 "use client";
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
+import { parseHomeFilters, rememberReadingRoute, resolveReadingRoute, type ReadingRoute } from "./list-navigation";
 import { CHAOS_ORDER } from "./series";
 
 function subscribe(update: () => void) {
   window.addEventListener("popstate", update);
-  return () => window.removeEventListener("popstate", update);
+  window.addEventListener("storage", update);
+  return () => {
+    window.removeEventListener("popstate", update);
+    window.removeEventListener("storage", update);
+  };
 }
-const isChaos = () => new URLSearchParams(window.location.search).get("route") === "chaos";
+const currentRoute = () => resolveReadingRoute(window.location.search);
 
-// 정적 회차 주소는 공유하고 카오스 정주행에서 들어온 경우만 이웃 작품을 바꾼다.
+export function useReadingRoute() {
+  const route = useSyncExternalStore(subscribe, currentRoute, () => undefined);
+  useEffect(() => {
+    if (route && parseHomeFilters(window.location.search).route === route) rememberReadingRoute(route);
+  }, [route]);
+  return route;
+}
+
+export function isChaosRoute(route: ReadingRoute | undefined, seriesId: string) {
+  return route === "chaos" && CHAOS_ORDER.includes(seriesId);
+}
+
 export function useChaosRoute(seriesId: string) {
-  return useSyncExternalStore(subscribe, isChaos, () => false) && CHAOS_ORDER.includes(seriesId);
+  return isChaosRoute(useReadingRoute(), seriesId);
 }

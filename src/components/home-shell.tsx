@@ -10,7 +10,7 @@ import {
 } from "@/lib/format";
 import type { StoryListItem } from "@/lib/types";
 import { useReadStatus } from "@/lib/use-read-status";
-import { getStorySeries, seriesLabel } from "@/lib/series";
+import { getStorySeries, seriesForStory, seriesLabel } from "@/lib/series";
 import {
   filterStories,
   getReadingQueue,
@@ -30,7 +30,8 @@ import { displayName, findCharacterNames, searchCharacterGuides, selectCharacter
 import { seriesPath } from "@/lib/series-pages";
 import { LibraryNav, useSelectionLine } from "./library-nav";
 import { useHomeFilters } from "@/lib/use-home-filters";
-import { homeQuery, parseHomeFilters, readListReturn, rememberList } from "@/lib/list-navigation";
+import { isChaosRoute } from "@/lib/use-chaos-route";
+import { homeQuery, parseHomeFilters, previewRoute, readListReturn, readingPath, rememberList } from "@/lib/list-navigation";
 import {
   FilterSelect,
   SortSelect,
@@ -43,7 +44,7 @@ const PAGE_SIZE = 12;
 const STATUS_LABELS = { all: "", continue: "이어 읽기", unread: "안 읽음", bookmark: "책갈피" } as const;
 
 export function HomeShell({ stories }: { stories: StoryListItem[] }) {
-  const { filters, update, loaded: filtersLoaded } = useHomeFilters();
+  const { filters, route, update, loaded: filtersLoaded } = useHomeFilters();
   const { q, year: yearFilter, series: seriesFilter, sort, view } = filters;
   const current = filters.page ?? "stories";
   const [showFilters, setShowFilters] = useState(false);
@@ -51,8 +52,9 @@ export function HomeShell({ stories }: { stories: StoryListItem[] }) {
   const position = current === "characters" ? 2 : view === "series" ? 0 : 1;
   const entryRef = useReadingEntry<HTMLElement>("library", filtersLoaded && ready ? current + view : null, position);
   const series = useMemo(() => getStorySeries(stories), [stories]);
-  const queue = useMemo(() => getReadingQueue(series, readIds, progress, lastReadAt),
-    [series, readIds, progress, lastReadAt]);
+  const queue = useMemo(() => getReadingQueue(series, readIds, progress, lastReadAt, route),
+    [series, readIds, progress, lastReadAt, route]);
+  const selected = previewRoute(filters.route, route, readIds.size > 0 || queue.length > 0);
   const seriesCounts = useMemo(() => getSeriesCounts(stories), [stories]);
   const seriesReadCounts = useMemo(() => getSeriesReadCounts(stories, readIds), [stories, readIds]);
   const seriesChoices = useMemo(() => getSeriesChoices(stories), [stories]);
@@ -96,7 +98,7 @@ export function HomeShell({ stories }: { stories: StoryListItem[] }) {
 
   function go(href: string) {
     const next = parseHomeFilters(href.slice(1));
-    update({ page: undefined, character: undefined, ...next }, true);
+    update({ page: undefined, character: undefined, route: undefined, ...next }, true);
     setShowFilters(false);
     window.scrollTo(0, 0);
   }
@@ -168,7 +170,7 @@ export function HomeShell({ stories }: { stories: StoryListItem[] }) {
   const basePath = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
   function row(story: StoryListItem) {
     const label = seriesLabel(story);
-    return <li key={story.id}><StoryRow story={story} read={readIds.has(story.id)}
+    return <li key={story.id}><StoryRow story={story} read={readIds.has(story.id)} chaos={isChaosRoute(route, seriesForStory(story).id)}
       bookmark={bookmarkIds.has(story.id)} progress={progress.get(story.id) ?? 0} seriesLabel={label}
       seriesRead={seriesReadCounts.get(label ?? "") ?? 0} seriesTotal={seriesCounts.get(label ?? "") ?? 0}
       onToggleBookmark={() => void toggleBookmark(story.id)} /></li>;
@@ -193,7 +195,7 @@ export function HomeShell({ stories }: { stories: StoryListItem[] }) {
       {!byCharacter && storageError && <p role="alert" className="my-3 text-sm">{storageError}</p>}
       <h1 className="sr-only">{byCharacter ? "캐릭터 도감" : q ? "검색 결과" : "테런 스토리"}</h1>
       {browsing && display === "series" &&
-        <Spotlight route={filters.route} onSelect={route => update({ route })} series={series} queue={queue} readIds={readIds} progress={progress} lastReadAt={lastReadAt} />}
+        <Spotlight route={selected} onSelect={route => update({ route })} series={series} queue={queue} readIds={readIds} progress={progress} lastReadAt={lastReadAt} />}
       {!byCharacter && <div id="story-catalog" className="catalog-tools">
         <h2>{q ? "검색 결과" : (browsing ? "전체 " : "") + (view === "series" ? "시리즈" : "회차")}</h2>
         <div className="shelf-gallery-tools">
@@ -264,7 +266,7 @@ export function HomeShell({ stories }: { stories: StoryListItem[] }) {
         </> : alternative ? <>
           <h2>{alternative.label} {requested?.number}화를 찾지 못했어요</h2>
           <p>수록된 {alternative.episodes.length}편에서 회차를 직접 골라보세요.</p>
-          <Link href={seriesPath(alternative.id)} prefetch={false}>{alternative.label} 회차 보기</Link>
+          <Link href={readingPath(seriesPath(alternative.id), isChaosRoute(route, alternative.id))} prefetch={false}>{alternative.label} 회차 보기</Link>
         </> : <>
           <h2>{q ? "검색 결과가 없어요" : "조건에 맞는 회차가 없어요"}</h2>
           <p>{activeConditions.length ? "필터를 풀고 다시 찾아보세요." : "작품 이름이나 캐릭터 이름으로 검색해 보세요."}</p>
@@ -272,7 +274,7 @@ export function HomeShell({ stories }: { stories: StoryListItem[] }) {
         </>}
       </section> : view === "series" ? (
         <ul key={sort} className="shelf-grid sorted-list">{seriesCards.map((data, index) => <li key={data.id}>
-          <SeriesCard data={data} priority={index < 3} compact={browsing} reading={queue.find((item) => item.work.id === data.id)}
+          <SeriesCard data={data} priority={index < 3} compact={browsing} chaos={isChaosRoute(route, data.id)} reading={queue.find((item) => item.work.id === data.id)}
             direct={!!requested} showMatches={!!requested || data.count < data.totalCount} />
         </li>)}</ul>
       ) : <div key={sort} className="episode-groups sorted-list">{groups.map((group) => (

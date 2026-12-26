@@ -1,5 +1,27 @@
 export type ReadingRoute = 1 | 2 | "chaos";
 
+const ROUTE_KEY = "tr-story.reading-route";
+
+export function rememberReadingRoute(route: ReadingRoute) {
+  try {
+    localStorage.setItem(ROUTE_KEY, String(route));
+  } catch { /* 저장할 수 없는 경우에도 현재 주소의 선택은 유효하다. */ }
+}
+
+export function resolveReadingRoute(search: string): ReadingRoute | undefined {
+  const explicit = parseHomeFilters(search).route;
+  if (explicit) return explicit;
+  try {
+    const saved = localStorage.getItem(ROUTE_KEY);
+    return saved === "chaos" ? saved : saved === "1" || saved === "2" ? Number(saved) as 1 | 2 : undefined;
+  } catch { return undefined; }
+}
+
+// 시즌 번호는 시작점만 지정한다. 주소에서 따로 고르지 않았다면 시즌 경계도 이어 읽는다.
+export function previewRoute(explicit: ReadingRoute | undefined, saved: ReadingRoute | undefined, hasActivity: boolean) {
+  return explicit ?? (hasActivity && saved !== "chaos" ? undefined : saved);
+}
+
 export function readingPath(path: string, chaos: boolean) {
   if (!chaos) return path;
   return path + (path.includes("?") ? "&" : "?") + "route=chaos";

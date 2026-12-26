@@ -47,7 +47,7 @@ export default function PrivacyPage() {
           개인정보 처리 안내
         </h1>
         <p className="mt-1 text-xs text-[var(--color-text-muted)]">
-          최종 업데이트 2026-12-13
+          최종 업데이트 2026-12-27
         </p>
       </header>
 
@@ -96,6 +96,9 @@ export default function PrivacyPage() {
           <B>읽기 진행률</B> · 회차별 진행률, 읽던 패널과 패널 안의 위치,
           마지막으로 읽은 시각. 목록 복귀를 위해 선택한 조건과 목록 위치도
           현재 탭에 저장합니다.
+        </Bullet>
+        <Bullet>
+          <B>정주행 순서</B>는 다음에 방문할 때 같은 순서로 이어 읽을 수 있도록 이 브라우저에 저장합니다.
         </Bullet>
         <Bullet>
           <B>뷰어 조작 안내 표시 여부</B> · localStorage에 저장하는 표시값.

@@ -235,14 +235,20 @@ export function getReadingQueue(
   series: StorySeries[],
   readIds: Set<number>,
   progress: Map<number, number>,
-  lastReadAt: Map<number, number>
+  lastReadAt: Map<number, number>,
+  selected?: ReadingRoute,
 ) {
+  const { action: routeAction, works, resumeIndex } = getSeasonReading(series, readIds, progress, lastReadAt, selected);
+  const target = works[resumeIndex];
   return series.flatMap((work) => {
-    const action = getSeriesReadingAction(work.episodes, readIds, progress, lastReadAt);
+    const action = work === target ? routeAction : getSeriesReadingAction(work.episodes, readIds, progress, lastReadAt);
     if (!action || action.kind === "first") return [];
     const read = work.episodes.filter((episode) => readIds.has(episode.id));
+    // 다음 작품은 앞 작품을 읽은 시각으로 정렬하고 편수와 위치는 실제 기록만 표시한다.
+    const source = work === target && action.kind === "next" ? works.flatMap(item => item.episodes)
+      .filter(story => story.hasImages && readIds.has(story.id)) : read;
     const at = action.kind === "resume" ? lastReadAt.get(action.story.id) ?? 0
-      : Math.max(0, ...read.map((entry) => lastReadAt.get(entry.id) ?? 0));
+      : Math.max(0, ...source.map((entry) => lastReadAt.get(entry.id) ?? 0));
     return [{ work, ...action, at, readCount: read.length, fraction: progress.get(action.story.id) ?? 0 }];
   }).sort((a, b) => b.at - a.at);
 }
@@ -256,12 +262,25 @@ export function getSeasonReading(
 ) {
   const { first, onward } = getReadingOrder(series, selected === "chaos");
   const works = [...first, ...onward];
-  const episodes = works.flatMap(work => work.episodes);
-  const action = getSeriesReadingAction(episodes, readIds, progress, lastReadAt);
-  const resumeIndex = action ? works.findIndex(work => work.episodes.includes(action.story)) : 0;
+  const episodes = works.flatMap(work => work.episodes).filter(story => story.hasImages);
+  const unread = episodes.find(story => !readIds.has(story.id));
+  const completed = episodes.length > 0 && !unread;
+  let action = getSeriesReadingAction(episodes, readIds, progress, lastReadAt);
+  // 마지막 화를 먼저 읽었어도 건너뛴 회차가 있으면 첫 미독 회차로 이어 간다.
+  if (action?.kind === "first" && unread && episodes.some(story => readIds.has(story.id))) {
+    action = { kind: "next", story: unread };
+  }
+  const target = action?.story;
+  const resumeIndex = target ? works.findIndex(work => work.episodes.includes(target)) : 0;
+  // 다음 작품에 이미 읽던 회차가 있으면 홈과 서재 양쪽에서 그 위치를 우선한다.
+  if (action?.kind === "next") {
+    const individual = getSeriesReadingAction(works[resumeIndex].episodes, readIds, progress, lastReadAt);
+    if (individual && individual.kind !== "first") action = individual;
+  }
   const boundary = first.length;
-  const initial = selected === 2 && onward.length ? boundary : selected === 1 ? 0 : resumeIndex;
-  return { works, action, resumeIndex, initial, boundary };
+  const initial = selected === 2 && onward.length && resumeIndex < boundary ? boundary
+    : selected === 1 && resumeIndex >= boundary ? 0 : resumeIndex;
+  return { works, action, resumeIndex, initial, boundary, completed };
 }
 
 export function getSeriesCards({

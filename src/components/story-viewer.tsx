@@ -14,6 +14,7 @@ import { useBodyScrollLock } from "@/lib/use-body-scroll-lock";
 import { useDocumentKeydown } from "@/lib/use-document-keydown";
 import { useFocusTrap } from "@/lib/use-focus-trap";
 import { useSwipeNav } from "@/lib/use-swipe-nav";
+import { nextImageToPreload } from "@/lib/viewer-images";
 import { ViewerMedia } from "./viewer-media";
 import { ViewerEnding } from "./viewer-ending";
 import { EpisodeDrawer } from "./episode-drawer";
@@ -43,7 +44,7 @@ export function StoryViewer({
   story: StoryDetail;
   siblings: StoryListItem[];
   yearLabel: string;
-  nextPreloadImages?: string[];
+  nextPreloadImages: Record<number, string>;
   previousWorkEnd?: number;
   chaosRelated: ReturnType<typeof getRelatedWorks>;
   nextWork?: ReturnType<typeof getRelatedWorks>[number];
@@ -151,7 +152,7 @@ export function StoryViewer({
     setResumeHoldOpen,
   } = useResumePrompt({ storyId: story.id });
 
-  const { scrollProgress, handleScroll: restoreHandleScroll, restoreThrough, resetPosition, pendingPanel } =
+  const { scrollProgress, handleScroll: restoreHandleScroll, panelPlan, resetPosition, pendingPanel } =
     useScrollRestore({
       storyId: story.id,
       scrollRef,
@@ -214,18 +215,16 @@ export function StoryViewer({
   const nearEnd = scrollProgress >= 0.75;
   // Avoid competing with the current episode or using constrained mobile data.
   useEffect(() => {
-    if (!nearEnd || !nextPreloadImages?.length || (chaos && !next)) return;
+    if (!nearEnd) return;
     const connection = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
-    if (connection?.saveData || ["slow-2g", "2g"].includes(connection?.effectiveType ?? "")) return;
-    for (const url of nextPreloadImages) {
-      if (!url) continue;
-      const preload = new Image();
-      // 렌더 시점의 <img> 와 동일하게 no-referrer 로 프리페치해야 캐시가
-      // 재사용되고, 원본 CDN 의 Referer 차단에도 동일하게 견딘다.
-      preload.referrerPolicy = "no-referrer";
-      preload.src = url;
-    }
-  }, [nearEnd, nextPreloadImages, chaos, next]);
+    const url = nextImageToPreload(nextPreloadImages, nextId, connection);
+    if (!url) return;
+    const preload = new Image();
+    // 실제 패널과 같은 정책으로 요청해야 CDN 차단을 피하고 캐시를 재사용할 수 있다.
+    preload.referrerPolicy = "no-referrer";
+    preload.fetchPriority = "low";
+    preload.src = url;
+  }, [nearEnd, nextPreloadImages, nextId]);
 
   const handleScroll = useCallback(() => {
     restoreHandleScroll();
@@ -284,6 +283,7 @@ export function StoryViewer({
       <div className="absolute inset-0 mx-auto max-w-[480px] md:max-w-[560px] lg:max-w-[720px] flex flex-col bg-[#0a0612] shadow-2xl">
         <div
           ref={scrollRef}
+          data-viewer-scroll
           className="flex-1 overflow-y-auto overflow-x-hidden overscroll-contain no-scrollbar"
           onScroll={handleScroll}
           onClick={toggleBar}
@@ -303,7 +303,7 @@ export function StoryViewer({
             onToggleBookmark={toggleBookmark}
           />
           <div ref={entryRef}>
-            <ViewerMedia isRead={isRead} onMarkRead={handleMarkRead} story={story} restoreThrough={restoreThrough} />
+            <ViewerMedia isRead={isRead} onMarkRead={handleMarkRead} story={story} panelPlan={panelPlan} />
             <ViewerEnding
               storyId={story.id}
               next={next}

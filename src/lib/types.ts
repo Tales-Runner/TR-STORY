@@ -23,6 +23,8 @@ export interface StoryImage {
   imageUrl: string | null;
   movieUrl: string | null;
   viewOrder: number | null;
+  width?: number;
+  height?: number;
 }
 
 export interface StoryDetail extends StoryListItem {

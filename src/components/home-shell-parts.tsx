@@ -50,15 +50,16 @@ const CATEGORY_BG: Record<number, string> = {
   2: "bg-rose-500",
 };
 
-function EpisodeShortcut({ story, label, action, direct }: {
+function EpisodeShortcut({ story, label, action, direct, chaos }: {
   story: StoryListItem;
   label: string;
+  chaos: boolean;
   action?: string;
   direct?: boolean;
 }) {
   const title = episodeTitleInSeries(story.subject, label);
   return (
-    <Link href={story.hasImages ? `/stories/${story.id}/` : `${OFFICIAL_STORY_BASE}/${story.id}`}
+    <Link href={story.hasImages ? readingPath(`/stories/${story.id}/`, chaos) : `${OFFICIAL_STORY_BASE}/${story.id}`}
       prefetch={false} className={direct ? "read-button direct-episode" : "shelf-shortcut"}>
       <span className="sr-only">{label} </span>
       {action && <strong>{action}</strong>}
@@ -80,8 +81,9 @@ export function SortSelect({ series, sort, onChange, disabled = false }: {
   </select>;
 }
 
-export function SeriesCard({ data, reading, showMatches, direct, priority, compact }: {
+export function SeriesCard({ data, reading, showMatches, direct, priority, compact, chaos = false }: {
   data: SeriesCardData;
+  chaos?: boolean;
   reading?: ReadingItem;
   compact?: boolean;
   showMatches: boolean;
@@ -90,12 +92,16 @@ export function SeriesCard({ data, reading, showMatches, direct, priority, compa
 }) {
   const coverRef = useRef<HTMLImageElement>(null);
   const openCover = useCoverLink();
-  const href = seriesPath(data.id);
+  const href = readingPath(seriesPath(data.id), chaos);
   const [first, ...others] = data.matches;
   const start = reading?.story ?? data.matches.find((story) => story.hasImages);
-  const action = reading ? (reading.kind === "resume" ? "이어 읽기" : "다음 회차")
-    : start?.category === STORY_CATEGORY.VIDEO ? "영상 보기" : data.count === 1 ? "바로 읽기" : "첫 화 읽기";
-  const progress = data.readCount === data.totalCount ? "모두 읽음" : data.readCount + "편 읽음";
+  const nextLabel = reading?.readCount ? "다음 회차" : "다음 작품";
+  const video = start?.category === STORY_CATEGORY.VIDEO;
+  const completed = data.readCount === data.totalCount;
+  const action = reading?.kind === "resume" ? (video ? "이어 보기" : "이어 읽기")
+    : reading ? nextLabel : completed ? (video ? "다시 보기" : "다시 읽기")
+    : video ? "영상 보기" : data.count === 1 ? "바로 읽기" : "첫 화 읽기";
+  const progress = completed ? "모두 읽음" : data.readCount + "편 읽음";
   return (
     <>
       <div className="shelf-tile">
@@ -119,23 +125,23 @@ export function SeriesCard({ data, reading, showMatches, direct, priority, compa
           </div>
         </Link>
         {!showMatches && start && <div className="cover-action">
-          <Link href={`/stories/${start.id}/`} prefetch={false}>
+          <Link href={readingPath(`/stories/${start.id}/`, chaos)} prefetch={false}>
             <span className="sr-only">{data.label} </span>{action}
           </Link>
         </div>}
       </div>
       {showMatches && first ? (
         <>
-          <EpisodeShortcut story={first} label={data.label} direct={direct} />
+          <EpisodeShortcut story={first} label={data.label} direct={direct} chaos={chaos} />
           {others.length > 0 && (
             <details className="shelf-matches">
               <summary>일치한 회차 {others.length}편 더 보기</summary>
-              {others.map((story) => <EpisodeShortcut key={story.id} story={story} label={data.label} />)}
+              {others.map((story) => <EpisodeShortcut key={story.id} story={story} label={data.label} chaos={chaos} />)}
             </details>
           )}
         </>
       ) : !compact && reading && data.matches.some((s) => s.id === reading.story.id) ? (
-        <EpisodeShortcut story={reading.story} label={data.label} action={reading.kind === "resume" ? "이어서" : "다음 회차"} />
+        <EpisodeShortcut story={reading.story} label={data.label} chaos={chaos} action={reading.kind === "resume" ? "이어서" : nextLabel} />
       ) : null}
     </>
   );
