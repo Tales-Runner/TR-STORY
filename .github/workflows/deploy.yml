@@ -5,8 +5,8 @@ on:
     branches: [main]
   workflow_dispatch:
   schedule:
-    # 매주 목요일 10:17 KST
-    - cron: "17 1 * * 4"
+    # 목요일 18:17 KST에 오전 수집 여부를 확인한다.
+    - cron: "17 9 * * 4"
 
 permissions:
   contents: read
@@ -16,7 +16,34 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  freshness:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    outputs:
+      current: ${{ steps.check.outputs.current }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: 이번 주 전체 수집 시각 확인
+        id: check
+        run: |
+          node --input-type=module <<'NODE'
+          import { appendFileSync, readFileSync } from 'node:fs';
+          import { isCurrentRefresh } from './scripts/refresh-window.mjs';
+          const { updatedAt } = JSON.parse(readFileSync('src/data/data-meta.json', 'utf8'));
+          const current = isCurrentRefresh(updatedAt);
+          appendFileSync(process.env.GITHUB_OUTPUT, `current=${current}\n`);
+          const result = current ? '이번 주 수집이 완료되어 중복 수집과 배포를 생략합니다.' : '미갱신 상태라 GitHub에서 보충 수집을 시도합니다.';
+          appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${result}\n\n마지막 전체 확인 ${updatedAt}\n`);
+          NODE
+
   build:
+    needs: freshness
+    if: >-
+      !cancelled() && (github.event_name != 'schedule' ||
+      (needs.freshness.result == 'success' && needs.freshness.outputs.current == 'false'))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -39,6 +66,12 @@ jobs:
         if: github.event_name != 'push'
         timeout-minutes: 10
         run: npm run fetch-data
+
+      - name: 전체 수집 실패 알림
+        if: failure() && steps.refresh.outcome == 'failure'
+        run: |
+          echo "::error title=테런 스토리 수집 실패::이전 데이터를 유지했습니다. 수집 단계의 HTTP 응답과 Mac의 주간 수집 기록을 확인하세요."
+          echo "### 수집에 실패해 데이터와 마지막 확인 시각을 유지했습니다." >> "$GITHUB_STEP_SUMMARY"
 
       - name: 스냅샷 및 코드 검증
         run: npm run verify
@@ -82,7 +115,7 @@ jobs:
     needs: build
     outputs:
       source_sha: ${{ steps.persist.outputs.source_sha }}
-    if: github.event_name != 'push'
+    if: "!cancelled() && needs.build.result == 'success' && github.event_name != 'push'"
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

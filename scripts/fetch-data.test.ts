@@ -206,6 +206,20 @@ describe("refresh integrity", () => {
     expect(contents()).toEqual(original);
   });
 
+  it.each([false, true])("방화벽 차단을 즉시 알리고 원본과 마지막 확인 시각을 보존한다 (상세 %s)", async (atDetail) => {
+    const original = seed(1, 1);
+    const fetch = vi.fn();
+    if (atDetail) fetch.mockResolvedValueOnce(response(list));
+    fetch.mockResolvedValueOnce(new Response("<title>WAF Block Page</title>", { status: 403 }));
+    vi.stubGlobal("fetch", fetch);
+    const rejection = expect(main(dir)).rejects.toThrow("HTTP 403 웹 방화벽 차단");
+    await vi.runAllTimersAsync();
+    await rejection;
+    expect(fetch).toHaveBeenCalledTimes(atDetail ? 2 : 1);
+    expect(contents()).toEqual(original);
+    expect(writeFileSync).not.toHaveBeenCalled();
+  });
+
   it("preserves BOTH files if a later detail fails, including after retries", async () => {
     const fetch = vi.fn()
       .mockResolvedValueOnce(response({ ...list, list: [{ openYear: "2026년", itemList: [item, { ...item, id: 2 }] }] }))

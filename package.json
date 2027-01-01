@@ -11,7 +11,9 @@
     "typecheck": "tsc --noEmit",
     "verify": "npm run check:data && npm run typecheck && npm run lint && npm test",
     "check:upload": "node --import tsx scripts/check-upload.ts",
+    "check:deployment": "node --import tsx scripts/check-deployment.ts",
     "check:data": "node --import tsx scripts/fetch-data.ts --check",
+    "refresh:install": "node --import tsx scripts/install-refresh.ts",
     "fetch-data": "node --import tsx scripts/fetch-data.ts"
   },
   "dependencies": {
@@ -26,6 +28,7 @@
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "esbuild": "^0.28.2",
     "eslint": "^9",
     "eslint-config-next": "^16.4.6",
     "image-size": "^2.4.0",

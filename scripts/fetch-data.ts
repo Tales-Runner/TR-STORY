@@ -11,6 +11,7 @@ import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { StoryImage } from "../src/lib/types";
 import { fillDimensions, hasDimensions } from "./panel-dimensions";
+import { runWeekly } from "./weekly-refresh";
 import { isSafeImageUrl, youtubeId } from "../src/lib/format";
 
 const API_BASE = "https://tr.rhaon.co.kr/webb";
@@ -28,6 +29,7 @@ const UPSTREAM_REFERER = "https://tr.game.onstove.com/";
 const DELAY_MS = 300;
 const RETRIES = 2;
 const REQUEST_TIMEOUT_MS = 20_000;
+class AccessDenied extends Error {}
 
 interface Envelope<T> {
   resCd: string;
@@ -94,6 +96,10 @@ async function upstream<T>(path: string, attempt = 0): Promise<T | null> {
     });
     if (!res.ok) {
       const reason = (await res.text()).replace(/\s+/g, " ").slice(0, 200);
+      if (res.status === 401 || res.status === 403) {
+        const cause = /WAF Block Page/i.test(reason) ? "웹 방화벽 차단" : "접근 거부";
+        throw new AccessDenied(`공식 API ${path} HTTP ${res.status} ${cause}. 기존 데이터와 확인 시각을 보존합니다.`);
+      }
       console.warn(`  ⚠ ${res.status} ${res.statusText} ${path}: ${reason}`);
       if (attempt < RETRIES) return upstream<T>(path, attempt + 1);
       return null;
@@ -106,6 +112,7 @@ async function upstream<T>(path: string, attempt = 0): Promise<T | null> {
     }
     return json.result;
   } catch (err) {
+    if (err instanceof AccessDenied) throw err;
     console.warn(`  ⚠ fetch error: ${err}`);
     if (attempt < RETRIES) return upstream<T>(path, attempt + 1);
     return null;
@@ -398,6 +405,9 @@ export async function main(dir = dataDirectory()) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   if (process.argv[2] === "--check") {
     console.log(checkSnapshot());
+  } else if (process.argv[2] === "--weekly") {
+    runWeekly({ collect: main, check: checkSnapshot, publish: process.argv[3] === "--publish" })
+      .catch(() => { process.exitCode = 1; });
   } else {
     const action = process.argv[2] === "--measure" ? measureSnapshot : main;
     action().catch((err) => {
